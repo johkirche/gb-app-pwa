@@ -159,8 +159,8 @@
 
                     <section class="flex flex-col gap-3 text-center">
                         <p class="text-sm leading-relaxed text-muted-foreground">
-                            Für ein neues Konto brauchen Sie Ihren Aktivierungscode. Er steht auf
-                            dem Aufkleber auf der Rückseite Ihres Gesangbuch-Lesezeichens.
+                            Für ein neues Konto brauchen Sie Ihren Lizenzschlüssel. Er steht auf dem
+                            Aufkleber auf der Rückseite Ihres Gesangbuch-Lesezeichens.
                         </p>
                         <Button variant="outline" size="lg" class="w-full" @click="useIt">
                             {{ ctaLabel }}

@@ -1,7 +1,7 @@
 <template>
     <!-- Every way in, one step at a time: the address, the code from the mail,
          then whatever that turns up. An address without an account asks for the
-         Aktivierungscode, an account on four devices for one to sign out. The
+         Lizenzschlüssel, an account on four devices for one to sign out. The
          password is the side way, and a device whose session ended greets its
          reader back. Whether an address has an account is only told to whoever
          has the code from its mailbox. -->
@@ -63,7 +63,7 @@
 
                     <div class="mt-auto flex flex-col gap-2 pt-8">
                         <p class="mb-2 text-sm leading-relaxed text-muted-foreground">
-                            Neu hier? Dann fragen wir nach dem Code noch nach Ihrem Aktivierungscode
+                            Neu hier? Dann fragen wir nach dem Code noch nach Ihrem Lizenzschlüssel
                             von der Rückseite Ihres Lesezeichens.
                         </p>
                         <Button
@@ -153,9 +153,9 @@
                     </div>
                 </form>
 
-                <!-- A new account: the Aktivierungscode -->
+                <!-- A new account: the Lizenzschlüssel -->
                 <form
-                    v-else-if="step === 'aktivierung'"
+                    v-else-if="step === 'lizenz'"
                     class="flex flex-1 flex-col"
                     novalidate
                     @submit.prevent="register"
@@ -166,24 +166,18 @@
                         <strong class="font-medium text-foreground [overflow-wrap:anywhere]">
                             {{ email }}
                         </strong>
-                        gibt es noch kein Konto. Mit Ihrem Aktivierungscode legen wir es jetzt an.
+                        gibt es noch kein Konto. Mit Ihrem Lizenzschlüssel legen wir es jetzt an.
                     </p>
 
-                    <div class="mt-8 space-y-2">
-                        <Label for="signin-activation">Aktivierungscode</Label>
-                        <Input
-                            id="signin-activation"
-                            v-model="activationCode"
-                            name="activation-code"
-                            autocomplete="off"
-                            autocapitalize="none"
-                            spellcheck="false"
-                            :disabled="busy"
-                        />
-                    </div>
+                    <LicenseKeyInput
+                        v-model="licenseKey"
+                        class="mt-8"
+                        :invalid="licenseKeyRefused"
+                        :disabled="busy"
+                    />
                     <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
                         Er steht auf dem Aufkleber auf der Rückseite Ihres Gesangbuch-Lesezeichens.
-                        Jeder Code gilt für ein Konto.
+                        Jeder Lizenzschlüssel gilt für ein Konto.
                     </p>
                     <FormNotice class="mt-5" :message="error" />
 
@@ -192,7 +186,7 @@
                             type="submit"
                             size="lg"
                             class="w-full"
-                            :disabled="busy || !activationCode.trim()"
+                            :disabled="busy || !licenseKey"
                         >
                             <Spinner v-if="busy" size="sm" class="text-primary-foreground" />
                             <span v-else>Konto anlegen</span>
@@ -441,7 +435,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { ArrowRight, Check, ChevronLeft, Monitor, Smartphone, Tablet } from 'lucide-vue-next';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -454,6 +448,7 @@ import { isRunningStandalone } from '@/composables/usePWA';
 
 import CodeInput from '@/components/einstieg/CodeInput.vue';
 import FormNotice from '@/components/einstieg/FormNotice.vue';
+import LicenseKeyInput from '@/components/einstieg/LicenseKeyInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -473,15 +468,7 @@ import {
 import { LOGOUT_REASON_MESSAGES, type LogoutReason } from '@/services/errorHandler';
 import { type LastAccount, readLastAccount } from '@/services/lastAccount';
 
-type Step =
-    | 'laden'
-    | 'email'
-    | 'code'
-    | 'aktivierung'
-    | 'geraete'
-    | 'wieder'
-    | 'passwort'
-    | 'fertig';
+type Step = 'laden' | 'email' | 'code' | 'lizenz' | 'geraete' | 'wieder' | 'passwort' | 'fertig';
 type Outcome = 'neu' | 'konto' | 'getauscht' | 'zurueck';
 
 const router = useRouter();
@@ -517,7 +504,11 @@ void Promise.all([songsStore.initPromise, userStore.initPromise]).then(() => {
     }
 });
 const code = ref('');
-const activationCode = ref('');
+// `buch-name-tugend`, or '' while a word is missing (LicenseKeyInput).
+const licenseKey = ref('');
+// The server did not know the last one sent; cleared as soon as it changes.
+const licenseKeyRefused = ref(false);
+watch(licenseKey, () => (licenseKeyRefused.value = false));
 const password = ref('');
 const busy = ref(false);
 const error = ref<string | null>(null);
@@ -567,7 +558,7 @@ const backTarget = computed<Step | 'away' | null>(() => {
             return codeFrom.value;
         case 'passwort':
             return passwordFrom.value;
-        case 'aktivierung':
+        case 'lizenz':
         case 'geraete':
             return 'email';
         default:
@@ -689,8 +680,8 @@ async function checkTheCode(typed: string) {
         codeState.value = 'right';
         if (result.result === 'needs_registration') {
             ticket = result.ticket;
-            activationCode.value = '';
-            go('aktivierung');
+            licenseKey.value = '';
+            go('lizenz');
             return;
         }
         await finish(
@@ -727,15 +718,16 @@ async function checkTheCode(typed: string) {
 // ---- A new account ----
 
 async function register() {
-    if (busy.value || !ticket) return;
+    if (busy.value || !ticket || !licenseKey.value) return;
     busy.value = true;
     error.value = null;
     try {
-        const session = await registerWithTicket(ticket, activationCode.value.trim());
+        const session = await registerWithTicket(ticket, licenseKey.value);
         await finish(session, 'neu');
     } catch (err) {
         error.value = describeEinstiegError(err);
         if (err instanceof EinstiegError) {
+            licenseKeyRefused.value = err.code === 'REGISTRATION_CODE_INVALID';
             const startOver =
                 err.code === 'TICKET_INVALID' ||
                 (err.code === 'REGISTRATION_CODE_INVALID' && err.attemptsLeft === 0);

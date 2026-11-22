@@ -90,7 +90,7 @@ export const USER_ALREADY_REGISTERED = 'USER_ALREADY_REGISTERED';
 
 /**
  * Synthetic code for "the account was created, but the automatic login failed".
- * Not a server code: the extension consumed the one-time activation code, so the
+ * Not a server code: the extension consumed the Lizenzschlüssel, so the
  * registration itself succeeded and must not be reported as failed — the caller
  * routes to the login page instead of letting the user retry the registration
  * (which could only yield USER_ALREADY_REGISTERED).
@@ -118,7 +118,7 @@ export function translateRegistrationError(error: unknown): string {
     if (!message) return REGISTRATION_FALLBACK_MESSAGE;
 
     if (message.includes('registration code')) {
-        return 'Dieser Aktivierungscode ist ungültig oder wurde bereits verwendet.';
+        return 'Dieser Lizenzschlüssel ist ungültig oder wurde bereits verwendet.';
     }
 
     if (message.startsWith('Password must contain')) {
@@ -126,7 +126,7 @@ export function translateRegistrationError(error: unknown): string {
     }
 
     if (message.startsWith('Missing required fields')) {
-        return 'Bitte füllen Sie E-Mail-Adresse, Passwort und Aktivierungscode aus.';
+        return 'Bitte füllen Sie E-Mail-Adresse, Passwort und Lizenzschlüssel aus.';
     }
 
     if (message.startsWith('Default role not found')) {

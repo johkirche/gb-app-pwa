@@ -422,7 +422,7 @@ describe('deleteAccount', () => {
 
         expect(result).toEqual({ success: true });
         // The delete goes through the extension's self-deletion endpoint (which
-        // also releases the claimed activation code server-side).
+        // also releases the claimed Lizenzschlüssel server-side).
         expect(request).toHaveBeenCalledTimes(1);
         const command = request.mock.calls[0][0] as () => {
             path: string;

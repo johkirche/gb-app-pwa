@@ -164,7 +164,7 @@ describe('loginWithPassword', () => {
 });
 
 describe('registerWithTicket', () => {
-    it('sends ticket, Aktivierungscode and device, and hands back the session', async () => {
+    it('sends ticket, Lizenzschlüssel and device, and hands back the session', async () => {
         network.mockResolvedValue(json({ success: true, user: { id: 'u' }, data: SESSION }, 201));
 
         expect(await api.registerWithTicket('t', 'genesis-adam-mut')).toEqual(SESSION);
@@ -181,7 +181,7 @@ describe('registerWithTicket', () => {
         const error = await api.registerWithTicket('t', 'falsch').catch((e: unknown) => e);
 
         expect(api.describeEinstiegError(error)).toBe(
-            'Zu viele falsche Aktivierungscodes. Bitte fordern Sie einen neuen Code per E-Mail an.',
+            'Zu viele falsche Lizenzschlüssel. Bitte fordern Sie einen neuen Code per E-Mail an.',
         );
     });
 });

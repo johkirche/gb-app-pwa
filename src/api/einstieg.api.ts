@@ -3,7 +3,7 @@ import { directusClient, directusConfig } from '@/services/directus';
 
 /**
  * The way in: the register extension's routes for signing in by a code sent to
- * the address, registering with an Aktivierungscode, the password, and the
+ * the address, registering with a Lizenzschlüssel, the password, and the
  * devices an account is on (see directus-user-register-extension, README).
  *
  * The routes that give out a session are sent with plain fetch and no
@@ -133,14 +133,12 @@ export async function checkCode(email: string, code: string): Promise<CodeOutcom
     return { result, session };
 }
 
-/** Makes the account from a ticket and an Aktivierungscode, and signs it in. */
-export async function registerWithTicket(
-    ticket: string,
-    registrationCode: string,
-): Promise<Session> {
+/** Makes the account from a ticket and a Lizenzschlüssel, and signs it in. */
+export async function registerWithTicket(ticket: string, licenseKey: string): Promise<Session> {
     const { data } = await post<{ data: Session }>(`${EXTENSION}/register`, {
         ticket,
-        registration_code: registrationCode,
+        // The extension's name for it, from before it was a Lizenzschlüssel.
+        registration_code: licenseKey,
         geraet: thisDevice(),
     });
     return data;
@@ -250,10 +248,10 @@ export function describeEinstiegError(error: unknown): string {
         case 'REGISTRATION_CODE_INVALID': {
             const left = error.attemptsLeft;
             if (left === 0) {
-                return 'Zu viele falsche Aktivierungscodes. Bitte fordern Sie einen neuen Code per E-Mail an.';
+                return 'Zu viele falsche Lizenzschlüssel. Bitte fordern Sie einen neuen Code per E-Mail an.';
             }
             const rest = left ? ` Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'}.` : '';
-            return `Dieser Aktivierungscode ist ungültig oder wurde bereits verwendet.${rest}`;
+            return `Dieser Lizenzschlüssel ist ungültig oder wurde bereits verwendet.${rest}`;
         }
         case 'REGISTRATION_TRIED_TOO_OFTEN':
             return error.retryAfter

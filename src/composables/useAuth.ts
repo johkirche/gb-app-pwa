@@ -45,7 +45,7 @@ import { resetRegisteredUserState } from '@/services/userStateReset';
 
 /**
  * Self-deletion endpoint of the same extension. Deletes the authenticated
- * account server-side with system rights, releases the claimed activation code
+ * account server-side with system rights, releases the claimed Lizenzschlüssel
  * (back to 'open') and cleans up rows whose foreign keys would block the
  * deletion — so the member role needs no permission on directus_users.
  */
@@ -334,7 +334,7 @@ export function useAuth() {
 
             try {
                 // Preferred path: the register extension's self-deletion endpoint.
-                // It also releases the claimed activation code so the mailed code
+                // It also releases the claimed Lizenzschlüssel so the mailed code
                 // becomes usable again.
                 await directusClient.request(() => ({
                     path: DELETE_ACCOUNT_ENDPOINT,
@@ -358,7 +358,7 @@ export function useAuth() {
                 // route and the SDK no deleteMe command — deleting the own id is
                 // the supported equivalent (needs the delete-own permission on
                 // directus_users, otherwise the 403 path below explains the
-                // e-mail route). The activation code stays consumed on this path.
+                // e-mail route). The Lizenzschlüssel stays consumed on this path.
                 await directusClient.request(deleteUser(userId));
             }
 

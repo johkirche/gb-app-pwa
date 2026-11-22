@@ -175,7 +175,7 @@ const routes: Array<RouteRecordRaw> = [
         meta: { access: 'public' },
     },
     // One page for every way in: a code by mail, a new account with the
-    // Aktivierungscode, the password, a device to swap out, and the return
+    // Lizenzschlüssel, the password, a device to swap out, and the return
     // after the session ended.
     {
         path: '/anmelden',

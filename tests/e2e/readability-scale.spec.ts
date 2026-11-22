@@ -621,6 +621,11 @@ test.describe('the way in at every size it offers', () => {
             if (pathname === `${extension}/code/pruefen`) {
                 return route.fulfill(answers.shift() ?? answers[answers.length - 1]);
             }
+            if (pathname === `${extension}/register`) {
+                return route.fulfill(
+                    refusal(400, { code: 'REGISTRATION_CODE_INVALID', attempts_left: 4 }),
+                );
+            }
             return route.abort();
         });
 
@@ -653,8 +658,22 @@ test.describe('the way in at every size it offers', () => {
         await page.getByRole('button', { name: 'Code senden' }).click();
         await code.fill('123456');
         await expect(page.getByRole('heading', { name: 'Willkommen!' })).toBeVisible();
-        await page.getByLabel('Aktivierungscode').fill('levitikus-zacharias-barmherzigkeit');
-        await expectNoOverflow(page, 'Aktivierungscode');
+        // The bookmark's longest word, filled in whole the way a paste comes in:
+        // it is shared out among the three fields, one word on each line.
+        await page
+            .getByLabel('Erstes Wort des Lizenzschlüssels')
+            .fill('johannesdertaeufer-philipusderevangelist-selbstbeherrschung');
+        await expect(page.getByLabel('Zweites Wort des Lizenzschlüssels')).toHaveValue(
+            'philipusderevangelist',
+        );
+        await expect(page.getByLabel('Drittes Wort des Lizenzschlüssels')).toHaveValue(
+            'selbstbeherrschung',
+        );
+        await expectNoOverflow(page, 'Lizenzschlüssel');
+
+        await page.getByRole('button', { name: 'Konto anlegen' }).click();
+        await expect(page.getByText('Noch 4 Versuche')).toBeVisible();
+        await expectNoOverflow(page, 'Lizenzschlüssel falsch');
 
         await page.getByRole('button', { name: 'Zurück' }).click();
         await page.getByRole('button', { name: 'Mit Passwort anmelden' }).click();
