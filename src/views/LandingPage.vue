@@ -4,8 +4,10 @@
          sign in again. Public, and it asks the server for nothing: it has to
          work for someone who cannot get in. The first screen is the logo, the
          psalm and the one button, at its foot; a taste of the book and what it
-         can do follow below. -->
-    <div class="flex h-full flex-col bg-background">
+         can do follow below. That is the phone's page; at a desk it is
+         LandingSpread, a page of its own rather than this one stretched. -->
+    <LandingSpread v-if="wide" :cta-label="ctaLabel" :cta-note="ctaNote" @use="useIt" />
+    <div v-else class="flex h-full flex-col bg-background">
         <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <!-- Sized for a phone in the hand, not for the drawing of one: the
                  design's screen is some 350 px wide, a Pixel's 412, and the
@@ -78,80 +80,26 @@
                      words wider than a phone where no hyphenation is at hand
                      (WebKit's). A flex column stays the width it is given. -->
                 <div class="flex flex-col gap-8 border-t border-border pt-6">
-                    <!-- A verse to read, at a size the reader picks: what the
-                         app's own Größe does to every page. -->
-                    <figure class="flex flex-col gap-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="label-micro text-flourish">Hineinlesen</span>
-                            <span
-                                class="inline-flex items-stretch overflow-hidden rounded-md border border-input bg-card"
-                            >
-                                <button
-                                    type="button"
-                                    class="h-8 w-9 text-sm font-semibold text-primary transition-colors hover:bg-muted disabled:text-muted-foreground disabled:hover:bg-transparent"
-                                    aria-label="Schrift kleiner"
-                                    :disabled="sizeIndex === 0"
-                                    @click="sizeIndex--"
-                                >
-                                    A−
-                                </button>
-                                <output
-                                    class="grid min-w-[3.25rem] place-items-center border-x border-border text-xs tabular-nums text-muted-foreground"
-                                    aria-live="polite"
-                                >
-                                    {{ Math.round(SIZES[sizeIndex] * 100) }} %
-                                </output>
-                                <button
-                                    type="button"
-                                    class="h-8 w-9 text-sm font-semibold text-primary transition-colors hover:bg-muted disabled:text-muted-foreground disabled:hover:bg-transparent"
-                                    aria-label="Schrift größer"
-                                    :disabled="sizeIndex === SIZES.length - 1"
-                                    @click="sizeIndex++"
-                                >
-                                    A+
-                                </button>
-                            </span>
-                        </div>
-                        <h2 class="mt-0.5 font-hymnal text-lg">Lobe den Herren</h2>
-                        <!-- Hyphenated, and broken mid-word where even that is
-                             not enough: at the largest size „mächtigen" alone is
-                             wider than a phone. Each line hangs, so one that
-                             wraps reads as the same line going on. -->
-                        <p
-                            lang="de"
-                            class="relative hyphens-auto break-words pl-[1.5em] font-hymnal leading-normal"
-                            :style="{ fontSize: `${SIZES[sizeIndex] * 1.0625}rem` }"
-                        >
-                            <span class="absolute left-0 top-0 tabular-nums text-flourish">1</span>
-                            <span
-                                v-for="line in VERSE"
-                                :key="line"
-                                class="block pl-[1em] -indent-[1em]"
-                            >
-                                {{ line }}
-                            </span>
-                        </p>
-                        <figcaption class="text-xs text-muted-foreground">
-                            Text: Joachim Neander, 1680
-                        </figcaption>
-                    </figure>
+                    <!-- What the book can do, a tab at a time: the desk's right
+                         page, here under the fold. Lesen is the verse to size. -->
+                    <LandingShowcase />
 
-                    <section class="flex flex-col gap-1.5">
-                        <h2 class="label-micro text-flourish">Was es kann</h2>
+                    <section class="flex flex-col gap-1.5" aria-labelledby="landing-more">
+                        <h2 id="landing-more" class="label-micro text-flourish">Außerdem</h2>
                         <ul class="divide-y divide-border">
                             <li
-                                v-for="feature in FEATURES"
-                                :key="feature.title"
-                                class="grid grid-cols-[4.6rem_minmax(0,1fr)] gap-3 py-2.5"
+                                v-for="point in POINTS"
+                                :key="point.title"
+                                class="flex flex-col gap-1 py-2.5"
                             >
-                                <span class="label-micro pt-0.5 font-semibold text-flourish">
-                                    {{ feature.title }}
+                                <span class="label-micro font-semibold text-flourish">
+                                    {{ point.title }}
                                 </span>
                                 <span
                                     lang="de"
                                     class="hyphens-auto break-words text-[0.875rem] leading-relaxed"
                                 >
-                                    {{ feature.text }}
+                                    {{ point.text }}
                                 </span>
                             </li>
                         </ul>
@@ -159,8 +107,7 @@
 
                     <section class="flex flex-col gap-3 text-center">
                         <p class="text-sm leading-relaxed text-muted-foreground">
-                            Für ein neues Konto brauchen Sie Ihren Lizenzschlüssel. Er steht auf dem
-                            Aufkleber auf der Rückseite Ihres Gesangbuch-Lesezeichens.
+                            {{ ACTIVATION_NOTE }}
                         </p>
                         <Button variant="outline" size="lg" class="w-full" @click="useIt">
                             {{ ctaLabel }}
@@ -198,8 +145,12 @@ import { RouterLink, useRouter } from 'vue-router';
 
 import { useSongsStore } from '@/stores/songs';
 
+import { useIsDesktop } from '@/composables/useMediaQuery';
 import { usePWA } from '@/composables/usePWA';
 
+import LandingShowcase from '@/components/landing/LandingShowcase.vue';
+import LandingSpread from '@/components/landing/LandingSpread.vue';
+import { ACTIVATION_NOTE, POINTS } from '@/components/landing/landingCopy';
 import GesangbuchLogo from '@/components/shell/GesangbuchLogo.vue';
 import { Button } from '@/components/ui/button';
 
@@ -207,23 +158,7 @@ const router = useRouter();
 const { isIOS, isAndroid, wasInstalled, isKnownInstalled } = usePWA();
 const songsStore = useSongsStore();
 
-const SIZES = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
-const sizeIndex = ref(1);
-
-const VERSE = [
-    'Lobe den Herren, den mächtigen König der Ehren,',
-    'meine geliebete Seele, das ist mein Begehren.',
-    'Kommet zuhauf,',
-    'Psalter und Harfe, wacht auf,',
-    'lasset den Lobgesang hören!',
-];
-
-const FEATURES = [
-    { title: 'Offline', text: 'Einmal geladen, auch im Gottesdienst ohne Netz dabei.' },
-    { title: 'Noten', text: 'Die Melodie mitlesen und vorspielen lassen.' },
-    { title: 'Größe', text: 'Die Schrift so groß, wie Sie sie brauchen.' },
-    { title: 'Bibel', text: 'Bibelstellen zu den Liedern, Playlisten für den Gottesdienst.' },
-];
+const wide = useIsDesktop();
 
 const isDesktop = computed(() => !isIOS.value && !isAndroid.value);
 // Chrome on Android said the app is on this device. A button cannot open it from

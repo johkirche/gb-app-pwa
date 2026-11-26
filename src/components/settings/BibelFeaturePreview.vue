@@ -145,7 +145,7 @@
             </div>
         </template>
 
-        <p class="mt-2.5 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <p v-if="!sampleOnly" class="mt-2.5 flex items-start gap-1.5 text-xs text-muted-foreground">
             <Pointer class="mt-px size-3.5 shrink-0" />
             <span>{{ HOW[feature] }}</span>
         </p>
@@ -179,6 +179,9 @@ defineProps<{
     feature: keyof BibelFeatures | 'lesen';
     /** The feature is switched off: the sample is shown faded. */
     off?: boolean;
+    /** The sample without the gesture under it: the start page shows what a
+     *  feature does to someone who has no app yet to make the gesture in. */
+    sampleOnly?: boolean;
 }>();
 
 const ACTIONS: { label: string; icon: Component }[] = [
