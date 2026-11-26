@@ -14,7 +14,7 @@
         <div v-else class="size-10 shrink-0" aria-hidden="true"></div>
         <!-- Wraps rather than runs off: the onboarding has a dot for every
              slide of its tour, and at Größe 200 % they no longer fit one row. -->
-        <div class="flex min-w-0 flex-wrap items-center justify-center gap-2">
+        <div v-if="!withoutDots" class="flex min-w-0 flex-wrap items-center justify-center gap-2">
             <span
                 v-for="step in totalSteps"
                 :key="step"
@@ -42,6 +42,8 @@ interface Props {
     totalSteps: number;
     /** The step there is no going back from. Later than 1 when a step was skipped. */
     firstStep?: number;
+    /** Only the way back: the steps are counted elsewhere (at a desk, WayInRail names them). */
+    withoutDots?: boolean;
 }
 
 withDefaults(defineProps<Props>(), { firstStep: 1 });

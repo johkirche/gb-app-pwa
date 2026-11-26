@@ -1,13 +1,20 @@
 <template>
-    <div class="relative flex h-full flex-col bg-background">
+    <WayInFrame :stages="FIRST_VISIT" current="anmelden" back="/anmelden" phone-class="relative">
         <!-- Back button integrated into content -->
-        <div class="absolute left-2 top-[max(0.75rem,env(safe-area-inset-top))] z-10">
-            <BackButton default-href="/anmelden" />
-        </div>
+        <template #phone-top>
+            <div class="absolute left-2 top-[max(0.75rem,env(safe-area-inset-top))] z-10">
+                <BackButton default-href="/anmelden" />
+            </div>
+        </template>
 
-        <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <template #default="{ wide }">
             <div
-                class="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(3.5rem,env(safe-area-inset-top))]"
+                class="flex w-full max-w-md flex-col"
+                :class="
+                    wide
+                        ? undefined
+                        : 'mx-auto min-h-full justify-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(3.5rem,env(safe-area-inset-top))]'
+                "
             >
                 <header class="text-center">
                     <KeyRound class="mx-auto size-10 text-primary" aria-hidden="true" />
@@ -218,8 +225,8 @@
                     </Button>
                 </div>
             </div>
-        </main>
-    </div>
+        </template>
+    </WayInFrame>
 </template>
 
 <script setup lang="ts">
@@ -231,6 +238,8 @@ import { RouterLink, useRoute } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
 import { usePasswordRules } from '@/composables/usePasswordRules';
 
+import WayInFrame from '@/components/einstieg/WayInFrame.vue';
+import { FIRST_VISIT } from '@/components/einstieg/wayIn';
 import BackButton from '@/components/shell/BackButton.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

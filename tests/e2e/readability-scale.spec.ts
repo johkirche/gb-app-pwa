@@ -537,6 +537,65 @@ test.describe('the way in at every size it offers', () => {
         const larger = page.getByRole('button', { name: 'Schrift größer' });
         while (await larger.isEnabled()) await larger.click();
         await expectNoOverflow(page, 'Startseite, Vers am größten');
+
+        // And every other sketch of „Was es kann", under the fold.
+        const tabs = page.locator('main').getByRole('tab');
+        for (const tab of (await tabs.all()).slice(1)) {
+            await tab.click();
+            await expectNoOverflow(page, `Startseite, ${await tab.innerText()}`);
+        }
+    });
+
+    // At a desk the start page is a page of its own (LandingSpread): two pages
+    // either side of a gutter, which close to one column where the reader's
+    // Größe leaves the window too narrow for two. The narrowest window that
+    // gets it is the desktop line itself, 64rem.
+    test.describe('at the narrowest desk', () => {
+        test.use({ viewport: { width: 1024, height: 768 } });
+
+        test('keeps the start page inside the window', async ({ page }) => {
+            await page.goto('/willkommen');
+            const main = page.locator('main');
+            const tabs = main.getByRole('tab');
+            await expect(tabs.first()).toBeVisible({ timeout: 20_000 });
+            await page.evaluate(() => document.fonts.ready);
+
+            // The verse at the largest the page offers, on top of the app's Größe.
+            const larger = page.getByRole('button', { name: 'Schrift größer' });
+            while (await larger.isEnabled()) await larger.click();
+            await expectNoOverflow(page, 'Startseite am Schreibtisch, Vers am größten');
+
+            // And every other sketch the showcase can turn to.
+            for (const tab of (await tabs.all()).slice(1)) {
+                await tab.click();
+                await expectNoOverflow(
+                    page,
+                    `Startseite am Schreibtisch, ${await tab.innerText()}`,
+                );
+            }
+        });
+
+        // The rest of the way in shares the start page's frame at a desk, with
+        // its stages named on the left page (WayInFrame). The onboarding is in it
+        // too, but it needs a session; these three do not.
+        // Each waits for what says the page has settled: the install page asks
+        // the browser first, under a spinner whose turning box would be measured.
+        for (const [path, settled, where] of [
+            ['/anmelden', 'Code senden', 'Anmeldung'],
+            ['/installieren', 'Die App scheint bereits installiert', 'Installieren'],
+            ['/password-reset', 'Link senden', 'Passwort'],
+        ] as const) {
+            test(`keeps ${path} inside the window`, async ({ page }) => {
+                await page.goto(path);
+                const main = page.locator('main');
+                await expect(main.getByText(settled)).toBeVisible({ timeout: 20_000 });
+                await expect(
+                    main.getByRole('heading', { name: 'Der Weg ins Gesangbuch' }),
+                ).toBeVisible();
+                await page.evaluate(() => document.fonts.ready);
+                await expectNoOverflow(page, `${where} am Schreibtisch`);
+            });
+        }
     });
 
     // The install page as a browser without an install prompt gets it: the notice,

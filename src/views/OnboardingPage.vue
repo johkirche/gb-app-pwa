@@ -1,10 +1,20 @@
 <template>
     <!-- The status bar's inset out here, not on the content: what scrolls should stop
          below it, and the Gemeinde step's map stays at the top of what scrolls. -->
-    <div class="flex h-full flex-col bg-background pt-[env(safe-area-inset-top)]">
-        <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <WayInFrame
+        :stages="onlyDownload ? RETURNING : FIRST_VISIT"
+        :current="stage"
+        :part="tourPart"
+        phone-class="pt-[env(safe-area-inset-top)]"
+    >
+        <template #default="{ wide }">
             <div
-                class="mx-auto flex min-h-full w-full max-w-md flex-col px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0rem,calc(1rem_-_env(safe-area-inset-top)))]"
+                class="flex w-full max-w-md flex-col"
+                :class="
+                    wide
+                        ? undefined
+                        : 'mx-auto min-h-full px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0rem,calc(1rem_-_env(safe-area-inset-top)))]'
+                "
             >
                 <!-- Step Indicator Dots -->
                 <!-- No row of one dot: someone who only needs the book has no
@@ -14,6 +24,7 @@
                     :current-step="currentStep"
                     :total-steps="totalSteps"
                     :first-step="firstStep"
+                    :without-dots="wide"
                     @back="prevStep"
                 />
 
@@ -55,8 +66,8 @@
                 <!-- Last: name and symbol -->
                 <ProfileStep v-if="currentStep === totalSteps" @finish="finishOnboarding" />
             </div>
-        </main>
-    </div>
+        </template>
+    </WayInFrame>
 </template>
 
 <script setup lang="ts">
@@ -68,6 +79,8 @@ import { useRouter } from 'vue-router';
 import { useSongsStore } from '@/stores/songs';
 import { useUserStore } from '@/stores/user';
 
+import WayInFrame from '@/components/einstieg/WayInFrame.vue';
+import { FIRST_VISIT, RETURNING, type WayInStage } from '@/components/einstieg/wayIn';
 import DownloadContentStep from '@/components/onboarding/DownloadContentStep.vue';
 import GemeindeStep from '@/components/onboarding/GemeindeStep.vue';
 import ProfileStep from '@/components/onboarding/ProfileStep.vue';
@@ -124,6 +137,17 @@ function storedStep(): number {
 const currentStep = ref(storedStep());
 
 const tourSlide = computed(() => TOUR[currentStep.value - FIRST_TOUR_STEP] ?? null);
+
+// Where the desk's left page marks the reader (WayInRail): the tour is one
+// stage there, with its slides counted beside it.
+const stage = computed<WayInStage>(() => {
+    if (currentStep.value === GEMEINDE_STEP) return 'gemeinde';
+    if (currentStep.value === DOWNLOAD_STEP) return 'laden';
+    return tourSlide.value ? 'tour' : 'profil';
+});
+const tourPart = computed(() =>
+    tourSlide.value ? { at: currentStep.value - FIRST_TOUR_STEP + 1, of: TOUR.length } : null,
+);
 
 // Download state
 const downloadStarted = ref(false);

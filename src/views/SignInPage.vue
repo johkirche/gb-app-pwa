@@ -5,12 +5,19 @@
          password is the side way, and a device whose session ended greets its
          reader back. Whether an address has an account is only told to whoever
          has the code from its mailbox. -->
-    <div class="flex h-full flex-col bg-background">
-        <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <WayInFrame :stages="FIRST_VISIT" current="anmelden" :note="RETURNING_NOTE">
+        <template #default="{ wide }">
             <div
-                class="mx-auto flex min-h-full w-full max-w-md flex-col px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
+                class="flex w-full max-w-md flex-col"
+                :class="
+                    wide
+                        ? undefined
+                        : 'mx-auto min-h-full px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]'
+                "
             >
-                <div class="flex min-h-12 items-center">
+                <!-- At a desk only when there is a way back: the page starts at
+                     the top of its half, level with the left one. -->
+                <div v-if="!wide || backTarget" class="flex min-h-12 items-center">
                     <Button
                         v-if="backTarget"
                         variant="ghost"
@@ -415,9 +422,10 @@
                     </div>
                 </section>
 
-                <!-- Whoever cannot get in must still reach these. -->
+                <!-- Whoever cannot get in must still reach these. At a desk
+                     they are in the frame's foot. -->
                 <nav
-                    v-if="step !== 'fertig'"
+                    v-if="step !== 'fertig' && !wide"
                     class="mt-8 flex items-center justify-center gap-3 text-xs text-muted-foreground"
                     aria-label="Rechtliches"
                 >
@@ -430,8 +438,8 @@
                     </RouterLink>
                 </nav>
             </div>
-        </main>
-    </div>
+        </template>
+    </WayInFrame>
 </template>
 
 <script setup lang="ts">
@@ -449,6 +457,8 @@ import { isRunningStandalone } from '@/composables/usePWA';
 import CodeInput from '@/components/einstieg/CodeInput.vue';
 import FormNotice from '@/components/einstieg/FormNotice.vue';
 import LicenseKeyInput from '@/components/einstieg/LicenseKeyInput.vue';
+import WayInFrame from '@/components/einstieg/WayInFrame.vue';
+import { FIRST_VISIT, RETURNING_NOTE } from '@/components/einstieg/wayIn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
