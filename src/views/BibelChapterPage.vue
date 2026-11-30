@@ -1,84 +1,100 @@
 <template>
     <div class="flex h-full flex-col bg-background">
-        <AppPageHeader>
-            <template #leading>
-                <BackButton default-href="/tabs/bibel" />
-            </template>
-
-            <!-- The title is the way to anywhere else in the Bible: it opens
-                 the books and chapters, and this book's contents. -->
-            <button
-                v-if="book"
-                ref="titleRef"
-                type="button"
-                class="-mx-1 flex max-w-full items-center gap-1 rounded-md px-1 text-left transition-colors hover:bg-muted active:bg-muted"
-                :aria-label="`${chapterLabel(here)} – Kapitel wählen`"
-                aria-haspopup="dialog"
-                :aria-expanded="pickerOpen"
-                @click="pickerOpen = !pickerOpen"
-            >
-                <span class="truncate">{{ chapterLabel(here) }}</span>
-                <ChevronDown
-                    class="size-5 shrink-0 text-muted-foreground transition-transform"
-                    :class="{ 'rotate-180': pickerOpen }"
-                    aria-hidden="true"
-                />
-            </button>
-            <template v-else>Bibel</template>
-
-            <template #trailing>
-                <BibelMenuPopover
-                    v-if="book"
-                    :scale="bibelScale"
-                    :display="bibelDisplay"
-                    :translation="bibelTranslation"
-                    :features="bibelFeatures"
-                    :keep-screen-awake="keepScreenAwake"
-                    :top-verse="topVerse"
-                    :top-verse-marked="
-                        topVerse !== null && lesezeichenStore.has(here.slug, here.chapter, topVerse)
-                    "
-                    :chapter-marks="chapterMarks"
-                    :can-read-aloud="
-                        bibelFeatures.vorlesen && vorlesen.isSupported && state === 'ready'
-                    "
-                    :reading="vorlesen.status.value !== 'idle'"
-                    @opened="topVerse = verseOnScreen()"
-                    @update:scale="preferencesStore.setBibelScale($event)"
-                    @update:display="preferencesStore.setBibelDisplay($event.key, $event.value)"
-                    @update:translation="preferencesStore.setBibelTranslation($event)"
-                    @update:keep-screen-awake="preferencesStore.setKeepScreenAwake($event)"
-                    @bookmark="bookmarkTopVerse"
-                    @goto="scrollToVerse($event, 'smooth')"
-                    @read-aloud="readAloud"
-                    @stop-reading="vorlesen.stop()"
-                >
-                    <template #actions="{ close }">
-                        <button
-                            v-if="bibelFeatures.fortschritt"
-                            type="button"
-                            class="flex w-full items-center gap-2.5 rounded-md px-1 py-2 text-left text-sm transition-colors hover:bg-muted active:bg-muted"
-                            :aria-pressed="chapterRead"
-                            @click="
-                                close();
-                                toggleRead();
-                            "
-                        >
-                            <CircleCheck
-                                class="size-4 shrink-0"
-                                :class="chapterRead ? 'text-flourish' : 'text-muted-foreground'"
-                                aria-hidden="true"
-                            />
-                            {{
-                                chapterRead
-                                    ? 'Als ungelesen markieren'
-                                    : 'Kapitel als gelesen markieren'
-                            }}
-                        </button>
+        <!-- On a phone held sideways the header steps aside while the reader
+             reads on down the chapter, and comes back on the way up — as on
+             the song page (useHideOnScroll). -->
+        <div
+            class="grid shrink-0 transition-[grid-template-rows] duration-200 ease-out"
+            :class="chromeHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+            :inert="chromeHidden || undefined"
+        >
+            <div class="min-h-0 overflow-hidden">
+                <AppPageHeader>
+                    <template #leading>
+                        <BackButton default-href="/tabs/bibel" />
                     </template>
-                </BibelMenuPopover>
-            </template>
-        </AppPageHeader>
+
+                    <!-- The title is the way to anywhere else in the Bible: it opens
+                 the books and chapters, and this book's contents. -->
+                    <button
+                        v-if="book"
+                        ref="titleRef"
+                        type="button"
+                        class="-mx-1 flex max-w-full items-center gap-1 rounded-md px-1 text-left transition-colors hover:bg-muted active:bg-muted"
+                        :aria-label="`${chapterLabel(here)} – Kapitel wählen`"
+                        aria-haspopup="dialog"
+                        :aria-expanded="pickerOpen"
+                        @click="pickerOpen = !pickerOpen"
+                    >
+                        <span class="truncate">{{ chapterLabel(here) }}</span>
+                        <ChevronDown
+                            class="size-5 shrink-0 text-muted-foreground transition-transform"
+                            :class="{ 'rotate-180': pickerOpen }"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <template v-else>Bibel</template>
+
+                    <template #trailing>
+                        <BibelMenuPopover
+                            v-if="book"
+                            :scale="bibelScale"
+                            :display="bibelDisplay"
+                            :translation="bibelTranslation"
+                            :features="bibelFeatures"
+                            :keep-screen-awake="keepScreenAwake"
+                            :top-verse="topVerse"
+                            :top-verse-marked="
+                                topVerse !== null &&
+                                lesezeichenStore.has(here.slug, here.chapter, topVerse)
+                            "
+                            :chapter-marks="chapterMarks"
+                            :can-read-aloud="
+                                bibelFeatures.vorlesen && vorlesen.isSupported && state === 'ready'
+                            "
+                            :reading="vorlesen.status.value !== 'idle'"
+                            @opened="topVerse = verseOnScreen()"
+                            @update:scale="preferencesStore.setBibelScale($event)"
+                            @update:display="
+                                preferencesStore.setBibelDisplay($event.key, $event.value)
+                            "
+                            @update:translation="preferencesStore.setBibelTranslation($event)"
+                            @update:keep-screen-awake="preferencesStore.setKeepScreenAwake($event)"
+                            @bookmark="bookmarkTopVerse"
+                            @goto="scrollToVerse($event, 'smooth')"
+                            @read-aloud="readAloud"
+                            @stop-reading="vorlesen.stop()"
+                        >
+                            <template #actions="{ close }">
+                                <button
+                                    v-if="bibelFeatures.fortschritt"
+                                    type="button"
+                                    class="flex w-full items-center gap-2.5 rounded-md px-1 py-2 text-left text-sm transition-colors hover:bg-muted active:bg-muted"
+                                    :aria-pressed="chapterRead"
+                                    @click="
+                                        close();
+                                        toggleRead();
+                                    "
+                                >
+                                    <CircleCheck
+                                        class="size-4 shrink-0"
+                                        :class="
+                                            chapterRead ? 'text-flourish' : 'text-muted-foreground'
+                                        "
+                                        aria-hidden="true"
+                                    />
+                                    {{
+                                        chapterRead
+                                            ? 'Als ungelesen markieren'
+                                            : 'Kapitel als gelesen markieren'
+                                    }}
+                                </button>
+                            </template>
+                        </BibelMenuPopover>
+                    </template>
+                </AppPageHeader>
+            </div>
+        </div>
 
         <BibelChapterPicker v-if="book" v-model:open="pickerOpen" :here="here" :anchor="titleRef" />
 
@@ -229,7 +245,7 @@
             role="region"
             aria-label="Vorlesen"
         >
-            <div class="page-col flex h-14 items-center gap-2">
+            <div class="page-col flex h-14 items-center gap-2 short:h-11">
                 <Volume2 class="size-5 shrink-0 text-flourish" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-sm" aria-live="polite">
                     {{ readingLabel }}
@@ -289,7 +305,8 @@ import { useLeseplanStore } from '@/stores/leseplan';
 import { useLesezeichenStore } from '@/stores/lesezeichen';
 import { usePreferencesStore } from '@/stores/preferences';
 
-import { useMediaQuery } from '@/composables/useMediaQuery';
+import { useHideOnScroll } from '@/composables/useHideOnScroll';
+import { useIsShortLandscape, useMediaQuery } from '@/composables/useMediaQuery';
 import { useVerseSelection } from '@/composables/useVerseSelection';
 import { useWakeLock } from '@/composables/useWakeLock';
 
@@ -581,6 +598,17 @@ useWakeLock(() => keepScreenAwake.value || vorlesen.status.value === 'speaking')
 // --- Kapitel wählen -------------------------------------------------------------------
 
 const pickerOpen = ref(false);
+
+// Sideways the header is a seventh of the screen; it folds away while the
+// reader reads on. Not while the chapter picker hangs from it, nor while the
+// voice reads — that moves the page by itself.
+const isShortLandscape = useIsShortLandscape();
+const { hidden: chromeHidden, show: showChrome } = useHideOnScroll(
+    scrollRef,
+    () => isShortLandscape.value && !pickerOpen.value && vorlesen.status.value === 'idle',
+);
+// A new chapter starts with the header in view, wherever it opens.
+watch(() => [here.value.slug, here.value.chapter], showChrome);
 const titleRef = ref<HTMLElement | null>(null);
 
 // --- Swipe ----------------------------------------------------------------------------
