@@ -423,9 +423,11 @@ async function hasDownloadedLibrary(): Promise<boolean> {
  * Only the server ends a session here: it turned the renewal down, because the device
  * was signed out from another one, the account was suspended, or thirty days passed
  * without a renewal. The renewal is the licence check, so the book closes until a code
- * opens it again. It is not taken away: songs, lists and marks stay on the device, and
- * the sign-in greets the reader by name (see services/lastAccount). Being offline ends
- * nothing; the session.ts renewal only comes here on an answer from the server.
+ * opens it again — after the thirty days, only once the offline grace is over too, which
+ * session.ts grants before it comes here (services/lastAccount `readUntil`). It is not
+ * taken away: songs, lists and marks stay on the device, and the sign-in greets the
+ * reader by name. Being offline ends nothing; the session.ts renewal only comes here on
+ * an answer from the server.
  */
 export async function handleInvalidCredentials(
     reason: LogoutReason = 'session_expired',

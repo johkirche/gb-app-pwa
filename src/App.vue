@@ -39,8 +39,9 @@ import { Toaster } from '@/components/ui/sonner';
 
 import { startDeviceCheck } from '@/services/deviceCheck';
 import { clearSessionData } from '@/services/errorHandler';
+import { readLastAccount, readingWithoutSignInUntil } from '@/services/lastAccount';
 import { startLibraryUpdates } from '@/services/libraryUpdates';
-import { fristHinweis, offlineFrist } from '@/services/offlineFrist';
+import { fristHinweis, offlineFrist, ohneAnmeldungHinweis } from '@/services/offlineFrist';
 import { refreshAuthToken } from '@/services/session';
 import { requestPersistentStorage } from '@/services/storage';
 import { startUserDataSync } from '@/services/userData/sync';
@@ -102,48 +103,93 @@ watch(
 // the reader back and asks for a code. The guard keeps the book closed on the
 // next navigation; this takes the reader there from the page they were on.
 // A logout leads there by itself, and a demo has no session to lose.
+//
+// Not when the server ended a session whose thirty days were up while the
+// grace after them still runs (services/offlineFrist): then the book reads on
+// without a session, and the reader stays where they are and hears until when.
 watch(
     () => userStore.isLoggedIn,
     (loggedIn, was) => {
         if (loggedIn || !was) return;
         const route = router.currentRoute.value;
         if (route.meta.access === 'public' || songsStore.isDemo) return;
+        const until = readingWithoutSignInUntil();
+        if (until !== null) {
+            firstTimeToday();
+            sayReadingWithoutSignIn(until);
+            return;
+        }
         void router.replace({ name: 'Anmelden' });
     },
 );
 
 /** Too long without the server, noticed while the app stayed open. */
 async function closeIfPastGrace() {
-    if (!userStore.authData || !userStore.isPastGrace()) return;
-    await clearSessionData();
-    userStore.endSession();
+    if (userStore.authData) {
+        if (!userStore.isPastGrace()) return;
+        await clearSessionData();
+        userStore.endSession();
+        return;
+    }
+    // The grace without a session ran out while the app stood open.
+    const route = router.currentRoute.value;
+    if (
+        readLastAccount()?.readUntil !== undefined &&
+        readingWithoutSignInUntil() === null &&
+        route.meta.access !== 'public' &&
+        !songsStore.isDemo
+    ) {
+        void router.replace({ name: 'Anmelden' });
+    }
 }
 
 const FRIST_HINWEIS_KEY = 'gesangbuch.fristHinweis';
 
+/** Whether today's reminder is still to come; noted as given. */
+function firstTimeToday(): boolean {
+    const today = new Date().toDateString();
+    try {
+        if (localStorage.getItem(FRIST_HINWEIS_KEY) === today) return false;
+        localStorage.setItem(FRIST_HINWEIS_KEY, today);
+    } catch {
+        // Without storage it may say so more than once a day.
+    }
+    return true;
+}
+
+/** That the book reads on without a session, until when, and the way back in. */
+function sayReadingWithoutSignIn(until: number) {
+    const hint = ohneAnmeldungHinweis(until);
+    toast.info(hint.title, {
+        description: hint.description,
+        duration: Infinity,
+        action: { label: 'Anmelden', onClick: () => void router.push({ name: 'Anmelden' }) },
+    });
+}
+
 /**
  * The time the book may go without the server running out (services/
  * offlineFrist). The server is asked first: with a connection the session
- * renews, or the server ends it and the reader is taken to the code, and
- * either way there is nothing to remind of. Without one the reader hears when
- * the book needs a connection, once a day, and the notice stays until it is
- * swiped away: a reminder that times out is gone before anyone looks.
+ * renews, and there is nothing to remind of, or the server ends it and the
+ * watch above says how long the book reads on without it. Without one the
+ * reader hears when the book needs a connection, once a day, and the notice
+ * stays until it is swiped away: a reminder that times out is gone before
+ * anyone looks. Reading without a session, they hear that once a day too.
  */
 async function remindOfflineFrist() {
-    const state = offlineFrist(userStore.authData?.refreshExpiresAt).state;
+    if (!userStore.authData) {
+        const until =
+            songsStore.hasSongs && !songsStore.isDemo ? readingWithoutSignInUntil() : null;
+        if (until !== null && firstTimeToday()) sayReadingWithoutSignIn(until);
+        return;
+    }
+    const state = offlineFrist(userStore.authData.refreshExpiresAt).state;
     if (state !== 'bald' && state !== 'nachfrist') return;
     await refreshAuthToken();
     if (!userStore.authData) return;
 
     const hint = fristHinweis(offlineFrist(userStore.authData.refreshExpiresAt));
-    if (!hint) return;
-    const today = new Date().toDateString();
-    try {
-        if (localStorage.getItem(FRIST_HINWEIS_KEY) === today) return;
-        localStorage.setItem(FRIST_HINWEIS_KEY, today);
-    } catch {
-        // Without storage it may say so more than once a day.
-    }
+    if (!hint || !firstTimeToday()) return;
     toast.info(hint.title, { description: hint.description, duration: Infinity });
 }
 

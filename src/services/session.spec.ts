@@ -23,6 +23,7 @@ const SITZUNG = '/directus-user-register-extension/sitzung';
 const DEVICE = { id: 'geraet-im-test', name: 'Testgerät · Chrome' };
 
 const handleInvalidCredentials = vi.fn();
+const allowReadingUntil = vi.fn();
 
 function freshUserStore() {
     const store = {
@@ -30,7 +31,12 @@ function freshUserStore() {
             accessToken: 'old-access',
             refreshToken: 'old-refresh',
             expiresAt: 0,
-        } as { accessToken: string; refreshToken: string; expiresAt: number } | null,
+        } as {
+            accessToken: string;
+            refreshToken: string;
+            expiresAt: number;
+            refreshExpiresAt?: number;
+        } | null,
         isTokenExpired: (() => false) as () => boolean,
         adoptStoredTokens: vi.fn(async () => false),
         updateTokens: vi.fn(
@@ -51,6 +57,9 @@ let userStore = freshUserStore();
 vi.mock('@/stores/user', () => ({ useUserStore: () => userStore }));
 vi.mock('@/config/directus', () => ({ directusConfig: { url: 'https://backend.test' } }));
 vi.mock('@/services/device', () => ({ thisDevice: () => DEVICE }));
+vi.mock('@/services/lastAccount', () => ({
+    allowReadingUntil: (...args: unknown[]) => allowReadingUntil(...args),
+}));
 vi.mock('@/services/errorHandler', () => ({
     SESSION_ENDED_ERROR: 'Invalid credentials - user logged out',
     handleInvalidCredentials: (...args: unknown[]) => handleInvalidCredentials(...args),
@@ -126,6 +135,7 @@ const { refreshAuthToken, sessionFetch } = await import('./session');
 beforeEach(() => {
     userStore = freshUserStore();
     handleInvalidCredentials.mockReset();
+    allowReadingUntil.mockReset();
     // A refused renewal ends the session in the store, as the real handler does.
     handleInvalidCredentials.mockImplementation(async () => {
         userStore.authData = null;
@@ -213,6 +223,37 @@ describe('refreshAuthToken', () => {
         expect(await refreshAuthToken()).toBe(false);
 
         // Over, but nothing deleted: the reader's library has to outlive a token.
+        expect(handleInvalidCredentials).toHaveBeenCalledExactlyOnceWith('session_expired');
+    });
+
+    // A connection that gets through in the grace must not lock the reader out
+    // sooner than none would (services/offlineFrist).
+    it('keeps the book open for the rest of the grace when the thirty days were up', async () => {
+        const day = 24 * 60 * 60 * 1000;
+        const sessionEnd = Date.now() - 3 * day;
+        userStore.authData!.refreshExpiresAt = sessionEnd;
+        answers.refresh = refused;
+
+        expect(await refreshAuthToken()).toBe(false);
+
+        expect(allowReadingUntil).toHaveBeenCalledExactlyOnceWith(sessionEnd + 14 * day);
+        // Granted before the session goes, which takes its end with it.
+        expect(allowReadingUntil.mock.invocationCallOrder[0]).toBeLessThan(
+            handleInvalidCredentials.mock.invocationCallOrder[0],
+        );
+        expect(handleInvalidCredentials).toHaveBeenCalledExactlyOnceWith('session_expired');
+    });
+
+    it.each([
+        ['before its thirty days are up: signed out from elsewhere', 3],
+        ['once the grace is over too', -15],
+    ])('closes the book at once when the server ends a session %s', async (_, daysLeft) => {
+        userStore.authData!.refreshExpiresAt = Date.now() + daysLeft * 24 * 60 * 60 * 1000;
+        answers.refresh = refused;
+
+        await refreshAuthToken();
+
+        expect(allowReadingUntil).not.toHaveBeenCalled();
         expect(handleInvalidCredentials).toHaveBeenCalledExactlyOnceWith('session_expired');
     });
 

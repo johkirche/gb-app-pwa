@@ -3,9 +3,10 @@
          the one that has to say plainly when there is none. Everything else in
          the app keeps working; this is where signing back in lives. -->
     <LoginRequiredNotice v-if="!isLoggedIn" title="Nicht angemeldet" class="mb-6">
-        Sie lesen Ihr heruntergeladenes Gesangbuch ohne Anmeldung. Ihre Playlists, Favoriten und
-        Einstellungen bleiben auf diesem Gerät erhalten.{{ waitingLabel }} Für Kontoeinstellungen
-        und zum Synchronisieren melden Sie sich bitte erneut an, sobald Sie online sind.
+        Sie lesen Ihr heruntergeladenes Gesangbuch ohne Anmeldung.{{ untilLabel }} Ihre Playlists,
+        Favoriten und Einstellungen bleiben auf diesem Gerät erhalten.{{ waitingLabel }} Für
+        Kontoeinstellungen und zum Synchronisieren melden Sie sich bitte erneut an, sobald Sie
+        online sind.
     </LoginRequiredNotice>
 
     <SettingsList>
@@ -386,6 +387,8 @@ import { Spinner } from '@/components/ui/spinner';
 
 import { type Device, listDevices, setPassword, signOutDevice } from '@/api/einstieg.api';
 import { SUPPORT_EMAIL } from '@/config/support';
+import { readingWithoutSignInUntil } from '@/services/lastAccount';
+import { fristDatum } from '@/services/offlineFrist';
 import { countPending, syncUserData, userDataSync } from '@/services/userData/sync';
 import type { GemeindeRef } from '@/utils/gemeinden';
 
@@ -410,6 +413,11 @@ const syncLabel = computed(() => {
     if (lastSyncedAt) return 'Alles in Ihrem Konto gesichert';
     return 'Noch nicht abgeglichen';
 });
+
+// The grace after a session the server ended once its thirty days were up
+// (services/offlineFrist): how long the book still opens like this.
+const readUntil = readingWithoutSignInUntil();
+const untilLabel = readUntil ? ` Das geht noch bis zum ${fristDatum(readUntil)}.` : '';
 
 /** Said without a session: what waits on this device for the next login. */
 const waitingLabel = computed(() =>

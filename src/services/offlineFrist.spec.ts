@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { NACHFRIST_TAGE, VORWARNUNG_TAGE, fristHinweis, offlineFrist } from './offlineFrist';
+import {
+    NACHFRIST_TAGE,
+    VORWARNUNG_TAGE,
+    fristHinweis,
+    offlineFrist,
+    ohneAnmeldungHinweis,
+} from './offlineFrist';
 
 /**
  * How long the book keeps opening without the server: the session's thirty
@@ -39,13 +45,23 @@ describe('fristHinweis', () => {
         expect(hint?.description).toMatch(/bis zum 17\. Dezember einmal mit Internetverbindung/);
     });
 
-    it('names the day the book stops opening offline', () => {
+    it('names the day the book stops opening, with a connection or without', () => {
         const hint = fristHinweis(offlineFrist(END, END + DAY));
         expect(hint?.description).toMatch(/noch bis zum 31\. Dezember darin lesen/);
+        // A connection no longer cuts the grace short (services/session).
+        expect(hint?.description).not.toMatch(/Internet/);
     });
 
     it('says nothing when there is nothing to say', () => {
         expect(fristHinweis({ state: 'ok' })).toBeNull();
         expect(fristHinweis({ state: 'vorbei' })).toBeNull();
+    });
+});
+
+describe('ohneAnmeldungHinweis', () => {
+    it('says the session is over, and until when the book still opens', () => {
+        const hint = ohneAnmeldungHinweis(END + 14 * DAY);
+        expect(hint.title).toBe('Ihre Anmeldung ist abgelaufen.');
+        expect(hint.description).toMatch(/Ohne Anmeldung .* noch bis zum 31\. Dezember/);
     });
 });

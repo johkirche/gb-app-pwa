@@ -300,6 +300,10 @@
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
                         Ihre Lieder, Playlisten und Markierungen sind noch auf dem Gerät.
+                        <template v-if="readUntil">
+                            Ohne Anmeldung können Sie noch bis zum {{ fristDatum(readUntil) }}
+                            darin lesen.
+                        </template>
                     </p>
                     <FormNotice class="mt-5" :message="error" />
 
@@ -307,6 +311,19 @@
                         <Button type="submit" size="lg" class="w-full" :disabled="busy">
                             <Spinner v-if="busy" size="sm" class="text-primary-foreground" />
                             <span v-else>Code senden</span>
+                        </Button>
+                        <!-- The server ended a session whose thirty days were up, and
+                             the grace after them still runs: the code can wait. -->
+                        <Button
+                            v-if="readUntil"
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            class="h-auto min-h-12 w-full whitespace-normal py-3"
+                            :disabled="busy"
+                            @click="readOn"
+                        >
+                            Ohne Anmeldung weiterlesen
                         </Button>
                         <Button
                             type="button"
@@ -476,7 +493,12 @@ import {
     swapDevice,
 } from '@/api/einstieg.api';
 import { LOGOUT_REASON_MESSAGES, type LogoutReason } from '@/services/errorHandler';
-import { type LastAccount, readLastAccount } from '@/services/lastAccount';
+import {
+    type LastAccount,
+    readLastAccount,
+    readingWithoutSignInUntil,
+} from '@/services/lastAccount';
+import { fristDatum } from '@/services/offlineFrist';
 
 type Step = 'laden' | 'email' | 'code' | 'lizenz' | 'geraete' | 'wieder' | 'passwort' | 'fertig';
 type Outcome = 'neu' | 'konto' | 'getauscht' | 'zurueck';
@@ -503,10 +525,16 @@ const returning = ref<LastAccount | null>(null);
 const step = ref<Step>('laden');
 const email = ref('');
 
+// The book opens without a session until then: the server ended one whose
+// thirty days were up, and the grace after them still runs (services/
+// offlineFrist). The code can wait, and the reader may go back to reading.
+const readUntil = ref<number | null>(null);
+
 void Promise.all([songsStore.initPromise, userStore.initPromise]).then(() => {
     const last = readLastAccount();
     if (songsStore.hasSongs && !userStore.isLoggedIn && last) {
         returning.value = last;
+        readUntil.value = songsStore.isDemo ? null : readingWithoutSignInUntil();
         email.value = last.email;
         step.value = 'wieder';
     } else {
@@ -575,6 +603,14 @@ const backTarget = computed<Step | 'away' | null>(() => {
             return null;
     }
 });
+
+/** Back to the book, which opens without a session for the rest of the grace. */
+function readOn() {
+    // Back to the page the reader came from, if that was a page of the book.
+    const from: unknown = window.history.state?.back;
+    if (typeof from === 'string' && router.resolve(from).meta.access !== 'public') router.back();
+    else void router.replace('/tabs/lieder');
+}
 
 function back() {
     const target = backTarget.value;

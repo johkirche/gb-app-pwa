@@ -9,12 +9,18 @@
  * the device are not theirs.
  *
  * Gone with an explicit logout, which takes the personal data with it.
+ *
+ * It also carries how long the book goes on opening without a session, when
+ * the server ended one whose thirty days were up (`readUntil`, see
+ * services/offlineFrist). A new sign-in writes the record afresh, without it.
  */
 
 export interface LastAccount {
     id: string;
     email: string;
     firstName?: string;
+    /** Until when (ms since 1970) the book opens without a session. */
+    readUntil?: number;
 }
 
 const KEY = 'gesangbuch.letztesKonto';
@@ -31,6 +37,7 @@ export function readLastAccount(): LastAccount | null {
             ...(typeof value.firstName === 'string' && value.firstName
                 ? { firstName: value.firstName }
                 : {}),
+            ...(typeof value.readUntil === 'number' ? { readUntil: value.readUntil } : {}),
         };
     } catch {
         return null;
@@ -51,4 +58,19 @@ export function forgetLastAccount(): void {
     } catch {
         // Nothing to forget.
     }
+}
+
+/**
+ * Let the book go on opening without a session until `until`. Only for a
+ * reader the device knows: without a record there is nobody to keep it open for.
+ */
+export function allowReadingUntil(until: number): void {
+    const last = readLastAccount();
+    if (last) rememberLastAccount({ ...last, readUntil: until });
+}
+
+/** Until when the book opens without a session, or null when it does not (any more). */
+export function readingWithoutSignInUntil(now = Date.now()): number | null {
+    const until = readLastAccount()?.readUntil;
+    return until !== undefined && now < until ? until : null;
 }

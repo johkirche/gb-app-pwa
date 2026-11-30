@@ -32,8 +32,10 @@ export function useSessionAccess() {
     const hasLocalLibrary = computed(() => songsStore.hasSongs);
 
     /**
-     * Reading songs with no session behind it: a demo's (see worker/demo.ts).
-     * A book whose session ended does not get this far; it waits for its
+     * Reading songs with no session behind it: a demo's (see worker/demo.ts),
+     * or a book whose session the server ended once its thirty days were up,
+     * for the rest of the grace after them (services/offlineFrist). Any other
+     * book whose session ended does not get this far; it waits for its
      * reader's code (see the router's guard).
      */
     const isGuest = computed(() => !isLoggedIn.value && hasLocalLibrary.value);

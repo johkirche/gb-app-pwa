@@ -90,6 +90,10 @@ Eleven specs, and they divide by what they need behind them:
   it, and two tabs sharing one refresh token. No recording here either. Its backend
   is a small stand-in with made-up tokens for the one rule that matters, that a
   refresh token dies the moment it is used, and the fake clock does the waiting.
+  And a session the server ends: after its thirty days the book stays open
+  without one for the rest of the fourteen days' grace (`services/offlineFrist`),
+  before them it closes at once. Weeks go by with `setSystemTime`, not
+  `fastForward`, which takes anything past 2^31 ms for a jump into the past.
 - `toast.spec.ts` — a toast swiped away, by mouse on all three engines and by a
   thumb on Chromium, the only one Playwright can send a touch swipe to. No recording
   and no session: `/dev/ui` has a button that raises one.

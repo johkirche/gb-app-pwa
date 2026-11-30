@@ -6,6 +6,7 @@ import { useUserStore } from '@/stores/user';
 import { isRunningStandalone } from '@/composables/usePWA';
 
 import { clearSessionData } from '@/services/errorHandler';
+import { readingWithoutSignInUntil } from '@/services/lastAccount';
 
 import AddSongsToPlaylistPage from '../views/AddSongsToPlaylistPage.vue';
 import BibelChapterPage from '../views/BibelChapterPage.vue';
@@ -52,7 +53,9 @@ import TabsPage from '../views/TabsPage.vue';
  *                  Gottesdienst, settings. The session's renewal is the licence
  *                  check, so a book whose session the server ended, or that
  *                  went thirty days without reaching it, stays on the device
- *                  but opens only after a code (see `handleInvalidCredentials`).
+ *                  but opens only after a code (see `handleInvalidCredentials`)
+ *                  once the fourteen days' grace after the thirty are over,
+ *                  with a connection or without (services/offlineFrist).
  *                  Offline within the thirty days nothing changes; the few
  *                  features that need the server say so themselves (see
  *                  `LoginRequiredNotice`).
@@ -398,9 +401,14 @@ router.beforeEach(async (to) => {
         // `hasSongs`, not `songs.length`: the exposed `songs` is the sorted
         // computed, and re-sorting the whole book on every navigation to ask
         // whether it is empty would be a strange way to spend the frame.
+        // Without a session the book still opens as a demo, or for the rest
+        // of the grace after the server ended a session whose thirty days were
+        // up (services/lastAccount `readUntil`).
         const mayEnter =
             userStore.isLoggedIn ||
-            (access === 'library' && songsStore.hasSongs && songsStore.isDemo);
+            (access === 'library' &&
+                songsStore.hasSongs &&
+                (songsStore.isDemo || readingWithoutSignInUntil() !== null));
 
         if (!mayEnter) {
             // The installed app has no use for the start page, which is about

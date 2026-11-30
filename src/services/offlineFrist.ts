@@ -5,9 +5,15 @@
  * (REFRESH_TOKEN_TTL), and every open with a connection starts the thirty days
  * again. A device that stays offline past them is not locked at once: the book
  * keeps opening for NACHFRIST_TAGE more, because the reader may be sitting in a
- * service without a network, where no code can be had. With a connection the
- * server decides again; a session it has let run out then asks for a code,
- * which can be had there and then.
+ * service without a network, where no code can be had.
+ *
+ * A connection inside the grace does not cut it short. The server ends the
+ * session it has let run out, and the book goes on opening without one until
+ * the grace is over, as it would have offline (services/session,
+ * services/lastAccount): a network that happens to get through in a service,
+ * for a moment, must not lock the reader out sooner than none would. Only a
+ * session the server ends *before* its thirty days are up (the device signed
+ * out from another one, the account suspended) closes the book at once.
  *
  * A week before the thirty days are up, and through the grace that follows,
  * the app says so once a day (App.vue), so that nobody is locked out by
@@ -45,7 +51,8 @@ export function offlineFrist(sessionEnd: number | undefined, now = Date.now()): 
     return { state: 'ok' };
 }
 
-const datum = (ms: number) =>
+/** A day of the grace as the reader is told it: „31. Dezember". */
+export const fristDatum = (ms: number) =>
     new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 
 /** The reminder, in German, or null when there is nothing to say. */
@@ -54,14 +61,22 @@ export function fristHinweis(frist: OfflineFrist): { title: string; description:
         case 'bald':
             return {
                 title: 'Das Gesangbuch braucht bald einmal Internet.',
-                description: `Öffnen Sie es bis zum ${datum(frist.sessionEnd)} einmal mit Internetverbindung, dann geht es ohne Unterbrechung weiter.`,
+                description: `Öffnen Sie es bis zum ${fristDatum(frist.sessionEnd)} einmal mit Internetverbindung, dann geht es ohne Unterbrechung weiter.`,
             };
         case 'nachfrist':
             return {
                 title: 'Das Gesangbuch war lange nicht mit dem Internet verbunden.',
-                description: `Ohne Internet können Sie noch bis zum ${datum(frist.lockAt)} darin lesen. Mit Internet fragt es einmal nach einem Code per E-Mail.`,
+                description: `Sie können noch bis zum ${fristDatum(frist.lockAt)} darin lesen. Danach braucht es einmal einen Code per E-Mail.`,
             };
         default:
             return null;
     }
+}
+
+/** What the reader hears while the book opens without a session, until `until`. */
+export function ohneAnmeldungHinweis(until: number): { title: string; description: string } {
+    return {
+        title: 'Ihre Anmeldung ist abgelaufen.',
+        description: `Ohne Anmeldung können Sie noch bis zum ${fristDatum(until)} im Gesangbuch lesen. Danach braucht es einmal einen Code per E-Mail.`,
+    };
 }

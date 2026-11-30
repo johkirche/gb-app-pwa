@@ -201,6 +201,67 @@ async function signIn(page: Page) {
     }, QUARTER_OF_AN_HOUR);
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * A device with the book on it, signed in a moment ago: the session's thirty
+ * days and the account the device remembers, as a real sign-in leaves them.
+ * One song is book enough for the guard, and nothing here opens it.
+ */
+async function signInWithBook(page: Page) {
+    await signIn(page);
+    await page.evaluate(async (thirtyDays) => {
+        localStorage.setItem(
+            'gesangbuch.letztesKonto',
+            JSON.stringify({ id: 'e2e-user', email: 'erika@example.invalid', firstName: 'Erika' }),
+        );
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const open = indexedDB.open('GesangbuchDB');
+            open.onsuccess = () => resolve(open.result);
+            open.onerror = () => reject(open.error);
+        });
+        const write = db.transaction(['auth', 'songs'], 'readwrite');
+        const auth = write.objectStore('auth').get('current');
+        auth.onsuccess = () => {
+            write
+                .objectStore('auth')
+                .put({ ...auth.result, refreshExpiresAt: Date.now() + thirtyDays });
+        };
+        write.objectStore('songs').put({
+            id: 'e2e-song',
+            index: 1,
+            titel: 'Lobe den Herren',
+            strophen: [],
+            textAutoren: [],
+            melodieAutoren: [],
+            noten: [],
+            notentextMxml: null,
+            kategorien: [],
+        });
+        await new Promise((resolve, reject) => {
+            write.oncomplete = resolve;
+            write.onerror = () => reject(write.error);
+        });
+        db.close();
+    }, 30 * DAY);
+}
+
+/**
+ * Days on the device's clock, as for a phone left in a drawer: the time jumps,
+ * and no timer runs on the way. (fastForward cannot go this far anyway: past
+ * 2^31 ms, about 25 days, it takes the jump for one into the past.)
+ */
+async function daysLater(page: Page, days: number) {
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.setSystemTime(now + days * DAY);
+}
+
+/** The server forgets the session: whatever the device presents next is refused. */
+function endOnServer(session: Session) {
+    session.access = null;
+    session.refresh = 'e2e-refresh-elsewhere';
+}
+
 /** To the account's row in the Einstellungen, signed in and with the profile read. */
 async function openAccount(page: Page) {
     await page.goto('/tabs/einstellungen');
@@ -358,5 +419,84 @@ test.describe('a session outliving its token', () => {
             refreshTokens: ['e2e-refresh-2'],
             users: 1,
         });
+    });
+});
+
+/*
+ * The book's grace after the session's thirty days (services/offlineFrist).
+ * Offline, the book opens for fourteen days more. A connection inside them,
+ * which the server answers with the session's end, must not cut them short:
+ * a network that gets through in a service for a moment would otherwise lock
+ * the reader out sooner than none at all.
+ */
+test.describe('a session the server ends', () => {
+    test('after its thirty days leaves the book open for the rest of the grace', async ({
+        context,
+        page,
+    }) => {
+        const session = await serveBackend(context);
+        await context.clock.install();
+        await signInWithBook(page);
+        await page.goto('/tabs/einstellungen');
+        await expect(page.locator('main').getByRole('button', { name: /^Konto/ })).toBeVisible({
+            timeout: 20_000,
+        });
+
+        // A month and a day without the server; then it is reached, and says no.
+        await daysLater(page, 31);
+        endOnServer(session);
+        await page.reload();
+
+        await expect(page.getByText('Ihre Anmeldung ist abgelaufen.')).toBeVisible({
+            timeout: 20_000,
+        });
+        expect(session.rejected).toBeGreaterThan(0);
+        await expect(page).toHaveURL(/\/tabs\/einstellungen$/);
+        await page
+            .locator('main')
+            .getByRole('button', { name: /^Konto/ })
+            .click();
+        await expect(
+            page.locator('main').getByText(/ohne Anmeldung\. Das geht noch bis zum/),
+        ).toBeVisible();
+
+        // Opened afresh, it is the book again, not the start page.
+        await page.goto('/');
+        await expect(page).toHaveURL(/\/tabs\//, { timeout: 20_000 });
+
+        // The sign-in greets the reader back, and lets them read on instead.
+        await page.goto('/anmelden');
+        await expect(page.getByRole('heading', { name: /^Willkommen zurück/ })).toBeVisible({
+            timeout: 20_000,
+        });
+        await page.getByRole('button', { name: 'Ohne Anmeldung weiterlesen' }).click();
+        await expect(page).toHaveURL(/\/tabs\//);
+
+        // Past the grace too, the book waits for a code.
+        await daysLater(page, 14);
+        await page.goto('/tabs/einstellungen');
+        await expect(page).toHaveURL(/\/willkommen$/, { timeout: 20_000 });
+    });
+
+    test('before its thirty days closes the book at once', async ({ context, page }) => {
+        const session = await serveBackend(context);
+        await context.clock.install();
+        await signInWithBook(page);
+        await page.goto('/tabs/einstellungen');
+        await expect(page.locator('main').getByRole('button', { name: /^Konto/ })).toBeVisible({
+            timeout: 20_000,
+        });
+
+        // Signed out from another device a day later.
+        await daysLater(page, 1);
+        endOnServer(session);
+        await page.reload();
+
+        await expect(page.getByRole('heading', { name: /^Willkommen zurück/ })).toBeVisible({
+            timeout: 20_000,
+        });
+        await expect(page.getByRole('button', { name: 'Ohne Anmeldung weiterlesen' })).toHaveCount(
+            0,
+        );
     });
 });

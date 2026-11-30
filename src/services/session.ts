@@ -3,6 +3,8 @@ import { useUserStore } from '@/stores/user';
 import { directusConfig } from '@/config/directus';
 import { thisDevice } from '@/services/device';
 import { SESSION_ENDED_ERROR, handleInvalidCredentials } from '@/services/errorHandler';
+import { allowReadingUntil } from '@/services/lastAccount';
+import { offlineFrist } from '@/services/offlineFrist';
 
 /**
  * The session, in the one place every request to Directus passes through.
@@ -18,7 +20,9 @@ import { SESSION_ENDED_ERROR, handleInvalidCredentials } from '@/services/errorH
  *  - Only a renewal the server turns down ends the session. The request then
  *    rejects with SESSION_ENDED_ERROR, so the caller can tell "the session went"
  *    from "the request failed" (`isSessionEndedError`). A renewal that fails on
- *    the network ends nothing; the request fails as requests do offline.
+ *    the network ends nothing; the request fails as requests do offline. One
+ *    turned down after the session's thirty days leaves the book open without
+ *    it until the offline grace is over (services/offlineFrist).
  *  - /auth requests go out exactly as they were made. Directus checks a bearer
  *    before it routes a request, a renewal included, so a dead access token
  *    sent along with one has it refused before its refresh token is looked at.
@@ -176,6 +180,12 @@ async function performRefresh(): Promise<boolean> {
         // A refused refresh means this session is over — it does NOT mean the account
         // was deleted, so this must not destroy the reader's songs or playlists.
         if (error instanceof RefreshRefused) {
+            // Refused after its thirty days were up: the grace goes on regardless,
+            // so that a connection that gets through in a service does not lock the
+            // reader out sooner than none would (services/offlineFrist). Refused
+            // before then, the device was signed out, and the book closes now.
+            const frist = offlineFrist(useUserStore().authData?.refreshExpiresAt);
+            if (frist.state === 'nachfrist') allowReadingUntil(frist.lockAt);
             await handleInvalidCredentials('session_expired');
         }
         return false;
