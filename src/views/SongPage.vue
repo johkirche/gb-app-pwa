@@ -1,28 +1,40 @@
 <template>
     <div class="flex h-full flex-col bg-background">
-        <SongHeader
-            :song-id="songId"
-            :song-index="song?.index"
-            :song-title="song?.titel"
-            :song="song"
+        <!-- On a phone held sideways the header and the transport step aside
+             while the reader scrolls down into the song and come back on the
+             way up (useHideOnScroll). Folded through the grid row rather than
+             moved, so the page takes the room they leave. -->
+        <div
+            class="grid shrink-0 transition-[grid-template-rows] duration-200 ease-out"
+            :class="chromeHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+            :inert="chromeHidden || undefined"
         >
-            <template #menu>
-                <SongMenuPopover
-                    v-model:show-controls="showControls"
+            <div class="min-h-0 overflow-hidden">
+                <SongHeader
                     :song-id="songId"
+                    :song-index="song?.index"
+                    :song-title="song?.titel"
                     :song="song"
-                    :shows-reflow="hasMelodyXml && !showsEngraving"
-                    :page-scale="pageScale"
-                    :xml-settings="xmlSettings"
-                    :keep-screen-awake="keepScreenAwake"
-                    @update:page-scale="preferencesStore.setPageScale($event)"
-                    @update:keep-screen-awake="preferencesStore.setKeepScreenAwake($event)"
-                    @update:xml-setting="
-                        preferencesStore.setXmlSetting($event.key, $event.value as boolean)
-                    "
-                />
-            </template>
-        </SongHeader>
+                >
+                    <template #menu>
+                        <SongMenuPopover
+                            v-model:show-controls="showControls"
+                            :song-id="songId"
+                            :song="song"
+                            :shows-reflow="hasMelodyXml && !showsEngraving"
+                            :page-scale="pageScale"
+                            :xml-settings="xmlSettings"
+                            :keep-screen-awake="keepScreenAwake"
+                            @update:page-scale="preferencesStore.setPageScale($event)"
+                            @update:keep-screen-awake="preferencesStore.setKeepScreenAwake($event)"
+                            @update:xml-setting="
+                                preferencesStore.setXmlSetting($event.key, $event.value as boolean)
+                            "
+                        />
+                    </template>
+                </SongHeader>
+            </div>
+        </div>
 
         <!-- Also the swipe surface: a flick across it turns to the song either
              side, except where it begins on notation that scrolls sideways. -->
@@ -151,41 +163,51 @@
         <!-- Docked under the page, opaque, above the safe area: the audio
              transport while there is one, and beneath it the way to the songs
              either side — the running head of whatever is being read. -->
+        <!-- Sideways, one row: the transport folds into a single line and the
+             way to the neighbours sits beside it instead of under it. -->
         <footer
             v-if="showTransport || neighbours"
-            class="shrink-0 bg-background pb-[env(safe-area-inset-bottom)]"
+            class="grid shrink-0 bg-background transition-[grid-template-rows] duration-200 ease-out"
+            :class="chromeHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+            :inert="chromeHidden || undefined"
         >
-            <div v-if="showTransport" class="border-t border-border">
-                <SongAudioControls
-                    v-model:muted="isMuted"
-                    v-model:repeat-times="repeatTimes"
-                    v-model:tempo="tempo"
-                    v-model:transpose="transpose"
-                    :is-playing="isPlaying"
-                    :is-loading="engineLoading"
-                    :has-paused="hasPaused"
-                    :verse-count="sungVerseCount"
-                    :verse-hint="sungVerseHint"
-                    :exact-tempo="exactTempo"
-                    :song-key="songKey"
-                    :pitch-control="pitchControl"
-                    :position="playbackPosition"
-                    :duration="playbackDuration"
-                    @toggle-play="togglePlay"
-                    @stop="stopPlayback"
-                    @seek="seekPlayback"
+            <div
+                class="flex min-h-0 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] short:flex-row"
+            >
+                <div v-if="showTransport" class="min-w-0 border-t border-border short:flex-1">
+                    <SongAudioControls
+                        v-model:muted="isMuted"
+                        v-model:repeat-times="repeatTimes"
+                        v-model:tempo="tempo"
+                        v-model:transpose="transpose"
+                        :is-playing="isPlaying"
+                        :is-loading="engineLoading"
+                        :has-paused="hasPaused"
+                        :verse-count="sungVerseCount"
+                        :verse-hint="sungVerseHint"
+                        :exact-tempo="exactTempo"
+                        :song-key="songKey"
+                        :pitch-control="pitchControl"
+                        :position="playbackPosition"
+                        :duration="playbackDuration"
+                        @toggle-play="togglePlay"
+                        @stop="stopPlayback"
+                        @seek="seekPlayback"
+                    />
+                </div>
+                <SongNavBar
+                    v-if="neighbours"
+                    :label="neighbours.label"
+                    :position="neighbours.position"
+                    :total="neighbours.total"
+                    :prev="neighbours.prev"
+                    :next="neighbours.next"
+                    @prev="goToNeighbour(neighbours.prev)"
+                    @next="goToNeighbour(neighbours.next)"
+                    class="short:w-[18rem] short:shrink-0"
+                    :class="showTransport && 'short:border-l'"
                 />
             </div>
-            <SongNavBar
-                v-if="neighbours"
-                :label="neighbours.label"
-                :position="neighbours.position"
-                :total="neighbours.total"
-                :prev="neighbours.prev"
-                :next="neighbours.next"
-                @prev="goToNeighbour(neighbours.prev)"
-                @next="goToNeighbour(neighbours.next)"
-            />
         </footer>
     </div>
 </template>
@@ -203,6 +225,8 @@ import { usePreferencesStore } from '@/stores/preferences';
 import { useServiceStore } from '@/stores/service';
 import { useSongsStore } from '@/stores/songs';
 
+import { useHideOnScroll } from '@/composables/useHideOnScroll';
+import { useIsShortLandscape } from '@/composables/useMediaQuery';
 import {
     type NowPlaying,
     type NowPlayingState,
@@ -531,7 +555,17 @@ function loadSong() {
     // Paging to the next hymn starts it at the top, the way turning a page
     // does — the scroll position belonged to the song that was left.
     mainRef.value?.scrollTo({ top: 0 });
+    showChrome();
 }
+
+// Sideways, the header and the transport take a third of the screen; they
+// step aside while the reader scrolls on into the song. Never while it plays:
+// the page then moves by itself, and the pause button has to stay in reach.
+const isShortLandscape = useIsShortLandscape();
+const { hidden: chromeHidden, show: showChrome } = useHideOnScroll(
+    mainRef,
+    () => isShortLandscape.value && !isPlaying.value,
+);
 
 // Load song on mount and when route changes
 onMounted(() => {

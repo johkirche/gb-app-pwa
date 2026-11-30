@@ -19,6 +19,8 @@ import { type LibraryFixture, openLibrary } from './support/library';
 
 /** Phone first: the narrowest thing the app has to survive being enlarged on. */
 const VIEWPORT = { width: 390, height: 844 };
+/** The same phone on its side. */
+const LANDSCAPE = { width: 844, height: 390 };
 
 /** The ends of --app-scale, plus the resting size in between. */
 const SCALES = ['0.5', '1', '2'];
@@ -319,6 +321,51 @@ test.describe('the book at every size it offers', () => {
             await expect(page.getByRole('slider', { name: 'Größe' })).toBeHidden();
         }
         await setScale(page, '1');
+    });
+
+    // The same phone on its side (the `short:` variant in main.css). The tab
+    // bar becomes a rail down the left, the song's transport folds into one
+    // row, and the song's header and transport step aside while the reader
+    // scrolls on — all of which has to hold at every size too.
+    test('turned sideways, keeps the shell and the song inside the phone', async () => {
+        await page.setViewportSize(LANDSCAPE);
+        try {
+            await page.goto('/tabs/lieder');
+            await expect(page.locator('.song-row').first()).toBeVisible({ timeout: 30_000 });
+            const rail = await nav(page).boundingBox();
+            expect(rail, 'the tabs as a rail at the left edge').not.toBeNull();
+            expect(rail!.x).toBeLessThan(1);
+            expect(rail!.height).toBeGreaterThan(LANDSCAPE.height - 2);
+            await expectNoOverflow(page, 'Lieder quer');
+
+            await page.locator('.song-row button').first().click();
+            await page.waitForURL(/\/(songs|lied)\//, { timeout: 30_000 });
+            const play = page.getByRole('button', { name: 'Wiedergabe' });
+            const slider = page.getByRole('slider', { name: 'Position im Lied' });
+            await expect(play).toBeVisible({ timeout: 30_000 });
+            await expectNoOverflow(page, 'Lied quer');
+
+            // One row: the slider sits beside the play button, not above it.
+            const [playBox, sliderBox] = [await play.boundingBox(), await slider.boundingBox()];
+            expect(
+                Math.abs(playBox!.y + playBox!.height / 2 - (sliderBox!.y + sliderBox!.height / 2)),
+            ).toBeLessThan(8);
+
+            // Folded, not removed: the rows the header and the transport sit in
+            // close to nothing, and the clipped bars are inert meanwhile.
+            const folded = () =>
+                page.evaluate(() => [
+                    document.querySelector('header')!.parentElement!.getBoundingClientRect().height,
+                    document.querySelector('footer')!.getBoundingClientRect().height,
+                ]);
+            const scroller = page.locator('main').first();
+            await scroller.evaluate((el) => el.scrollBy(0, 300));
+            await expect.poll(folded).toEqual([0, 0]);
+            await scroller.evaluate((el) => el.scrollBy(0, -100));
+            await expect.poll(async () => (await folded()).every((h) => h > 30)).toBe(true);
+        } finally {
+            await page.setViewportSize(VIEWPORT);
+        }
     });
 });
 

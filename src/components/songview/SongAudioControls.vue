@@ -2,9 +2,14 @@
     <!-- A container, so the transport can answer to its own width rather than
          to the viewport's: it is the same bar on a phone and in the middle of a
          wide page, and only its own measure says whether a word still fits. -->
-    <div class="page-col @container flex flex-col gap-1.5 py-2">
+    <!-- Sideways (short:) the two rows become one: the buttons either side,
+         the slider stretched between the play button and the settings, so
+         the bar costs one row of a screen that has few. -->
+    <div
+        class="page-col @container flex flex-col gap-1.5 py-2 short:flex-row short:items-center short:gap-2 short:py-1"
+    >
         <!-- Where the song stands, and how to move it there -->
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 short:order-2 short:min-w-0 short:flex-1 short:gap-2">
             <span
                 class="w-9 shrink-0 text-right text-[0.6875rem] tabular-nums text-muted-foreground"
             >
@@ -31,7 +36,7 @@
              from the page's edge to the transport: the settings — how often,
              how fast — at the outside, the two controls that act on the music
              now drawn in beside the play button. -->
-        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 short:contents">
             <div class="flex min-w-0 items-center justify-between gap-1">
                 <Button
                     ref="repeatTriggerRef"
@@ -66,7 +71,7 @@
                 size="icon"
                 :class="
                     cn(
-                        'size-12 rounded-full transition-shadow',
+                        'size-12 rounded-full transition-shadow short:size-10',
                         // A quiet halo while the song runs, so the state
                         // reads from across a room, not only from the icon.
                         isPlaying &&
@@ -82,7 +87,7 @@
                 <Play v-else class="!size-5 translate-x-px fill-current" aria-hidden="true" />
             </Button>
 
-            <div class="flex min-w-0 items-center justify-between gap-1">
+            <div class="flex min-w-0 items-center justify-between gap-1 short:order-3">
                 <!-- Silent playback: the page still follows the song note by
                      note, there is just nothing to hear. -->
                 <Button
