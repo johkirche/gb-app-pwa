@@ -4,7 +4,9 @@
     <div
         class="song-toolbar shrink-0 border-b border-border bg-background pt-[env(safe-area-inset-top)]"
     >
-        <div class="page-col flex h-14 items-center gap-1 lg:h-auto lg:min-h-20 lg:gap-3 lg:py-4">
+        <div
+            class="page-col flex h-14 items-center gap-1 short:h-11 lg:h-auto lg:min-h-20 lg:gap-3 lg:py-4"
+        >
             <!-- Back button (hidden on tab roots) -->
             <Button
                 v-if="showBack"

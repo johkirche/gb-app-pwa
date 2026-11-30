@@ -34,3 +34,15 @@ export function useMediaQuery(query: string): Readonly<Ref<boolean>> {
 export function useIsDesktop(): Readonly<Ref<boolean>> {
     return useMediaQuery('(min-width: 64rem)');
 }
+
+/**
+ * A phone turned on its side — the `short:` variant in main.css, for the few
+ * places where script, not a class, has to know. The query is that variant's
+ * own; change both together.
+ */
+export const SHORT_LANDSCAPE_QUERY =
+    '(orientation: landscape) and (max-height: 500px) and (max-width: 63.98rem)';
+
+export function useIsShortLandscape(): Readonly<Ref<boolean>> {
+    return useMediaQuery(SHORT_LANDSCAPE_QUERY);
+}

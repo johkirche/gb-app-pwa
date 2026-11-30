@@ -80,6 +80,20 @@
 /* Theme is class-driven (settings.theme in localStorage), not media-query-driven */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A phone turned on its side: wide, but so short that chrome stacked top and
+   bottom — a header, a tab bar, a transport — takes a third of what is left to
+   read. Under this variant the chrome moves aside or folds into one row
+   instead. The height is device geometry and stated in px (a media query's
+   rem is the browser's, not Größe, but px says so plainly); the width stops
+   short of lg in the unit lg itself is written in, where the desktop sidebar
+   takes over. No tablet in landscape is this short. Mirrored for script by
+   useIsShortLandscape — change both together. */
+@custom-variant short {
+    @media (orientation: landscape) and (max-height: 500px) and (max-width: 63.98rem) {
+        @slot;
+    }
+}
+
 /* ============================================================
    Tokens — "Kirchenblau & Papier"
    Anchor color: church blue rgb(39, 60, 119) = #273C77.
