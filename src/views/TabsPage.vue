@@ -1,5 +1,5 @@
 <template>
-    <div class="flex h-full w-full flex-col bg-background lg:flex-row">
+    <div class="flex h-full w-full flex-col bg-background short:flex-row lg:flex-row">
         <!-- Desktop (≥ lg): sidebar navigation -->
         <nav
             class="hidden border-r border-border bg-background lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:gap-1 lg:px-4 lg:py-6"
@@ -97,6 +97,38 @@
             </div>
         </nav>
 
+        <!-- Phone on its side: the tabs as a rail down the left edge. Under
+             the page they would take a sixth of a screen that is already
+             short, and the thumb holding a phone sideways is at its side, not
+             its foot. Centred, where that thumb rests; scrolls if Größe has
+             made it taller than the screen. -->
+        <nav
+            v-if="!isDemo"
+            class="hidden shrink-0 flex-col justify-center-safe gap-1 overflow-y-auto border-r border-border bg-card px-1.5 py-2 short:flex"
+            aria-label="Hauptnavigation"
+        >
+            <RouterLink
+                v-for="tab in tabs"
+                :key="tab.to"
+                :to="tab.href ?? tab.to"
+                class="group flex w-[4.5rem] flex-col items-center gap-1 py-1 text-[0.6875rem] font-medium transition-colors"
+                :class="isActive(tab.to) ? 'text-primary' : 'text-muted-foreground'"
+                :aria-current="isActive(tab.to) ? 'page' : undefined"
+            >
+                <span
+                    class="flex h-8 w-12 items-center justify-center rounded-full transition-colors"
+                    :class="isActive(tab.to) ? 'bg-accent' : 'group-hover:bg-muted'"
+                >
+                    <component
+                        :is="tab.icon"
+                        class="h-[1.375rem] w-[1.375rem]"
+                        aria-hidden="true"
+                    />
+                </span>
+                <span class="w-full truncate px-0.5 text-center">{{ tab.label }}</span>
+            </RouterLink>
+        </nav>
+
         <!-- Content: centered reading column on desktop, fullscreen on mobile -->
         <div class="flex min-h-0 min-w-0 flex-1 justify-center">
             <main class="relative h-full w-full">
@@ -111,12 +143,13 @@
             </main>
         </div>
 
-        <!-- Mobile (< lg): bottom tab bar. A demo has the one tab, and a bar
-             with a single place to go is no menu — so it has none. -->
+        <!-- Mobile (< lg): bottom tab bar, upright only — sideways the rail
+             above has it. A demo has the one tab, and a bar with a single
+             place to go is no menu — so it has none. -->
         <nav
             v-if="!isDemo"
             ref="bottomBar"
-            class="border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+            class="border-t border-border bg-card pb-[env(safe-area-inset-bottom)] short:hidden lg:hidden"
             aria-label="Hauptnavigation"
         >
             <div class="flex items-stretch">
