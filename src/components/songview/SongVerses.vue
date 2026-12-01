@@ -17,9 +17,9 @@
                         <span v-if="!isSung(sungVerses, idx + 1)" class="sr-only">
                             Wird in diesem Ablauf nicht gesungen:
                         </span>
-                        <!-- text-balance evens the lines out so a verse does
-                             not trail off into a single orphaned word -->
-                        <p class="verse-text m-0 text-balance font-hymnal text-foreground">
+                        <!-- How the lines break is .verse-text's text-wrap, in
+                             the styles below -->
+                        <p class="verse-text m-0 font-hymnal text-foreground">
                             <span
                                 v-for="(block, b) in verseBlocks(strophe)"
                                 :key="b"
@@ -77,9 +77,11 @@ const props = defineProps<{
 
 // --- Centring the verses under the notation --------------------------------
 //
-// text-balance leaves every line well short of the column, so the block sits
-// in the column's left half and no longer reads as centred beneath the notes.
-// CSS cannot fix this: a balanced paragraph is still laid out at its full
+// The lines rarely end at the column's edge. Where the engine only balances
+// (see .verse-text) every line stops well short of it, and even a verse set
+// to the full measure leaves its rag, so the block sits to the left and no
+// longer reads as centred beneath the notes.
+// CSS cannot fix this: a wrapped paragraph is still laid out at its full
 // width, and `width: fit-content` resolves to max-content — the unwrapped
 // line — so it shrink-wraps to nothing useful. The block's real width is only
 // knowable after layout, by measuring it.
@@ -90,7 +92,7 @@ const props = defineProps<{
 // a column of their own and have to read as one. The shift is a transform, not
 // a margin: it moves no boxes, cannot widen the page into a horizontal scroll,
 // and — because it leaves the paragraphs' layout width alone — cannot feed
-// back into the balancing it is centring.
+// back into the line breaking it is centring.
 
 const listRef = ref<HTMLElement | null>(null);
 const rowsRef = ref<HTMLElement | null>(null);
@@ -178,6 +180,26 @@ onBeforeUnmount(() => {
 .verse-text {
     font-size: var(--verse-font-size, 1.125rem);
     line-height: var(--verse-line-height, 1.35);
+}
+
+/* The book runs a verse out to the end of the measure. `pretty` does the same
+   and only reaches back far enough to keep the last line from being a single
+   word (Lied 6, verse 3: "liebevoller Sinn." rather than "Sinn."). `balance`
+   gave up the measure for that: a verse a few letters too long for two lines
+   was set as three lines of two thirds' width, beside a neighbour's two full
+   ones, and read as a narrower column. Neither changes how many lines a verse
+   takes — that is the measure's doing alone. `balance` stays as the fallback
+   for an engine without `pretty` (Firefox, 2026-12), where the alternative is
+   the orphan. In @supports rather than as a second declaration, which a
+   minifier is free to fold into the first. */
+.verse-text {
+    text-wrap: balance;
+}
+
+@supports (text-wrap: pretty) {
+    .verse-text {
+        text-wrap: pretty;
+    }
 }
 
 /* The number column and the gap beside it are stated in verse type too, so the
