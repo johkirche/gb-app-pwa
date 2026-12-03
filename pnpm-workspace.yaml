@@ -7,5 +7,23 @@ allowBuilds:
   sharp: true
   vue-demi: true
   workerd: true
+# Each of these stands in for a release its parent has not made. Drop the line
+# once the parent asks for the fixed version itself.
+overrides:
+  # glob < 14.0.2 (GHSA-3g3m-2fjr-6pw4) and, under it, minimatch < 11.0.1
+  # (GHSA-g3hv-75wg-m249). workbox-build 7.4.1, the newest, still asks for
+  # glob ^11; it only calls globSync(pattern, { cwd, follow, ignore }).
+  'workbox-build>glob': ^14.0.2
+  # The same two, plus editorconfig 3's minimatch ~10.2. js-beautify 2.0.3,
+  # the newest, asks for glob ^13 and editorconfig ^3 — and requires both in
+  # its command line only (js/lib/cli.js), which @vue/test-utils never loads.
+  'js-beautify>glob': ^14.0.2
+  'js-beautify>editorconfig': ^4.0.0
+  # jszip < 3.8.0 (GHSA-36fh-84j7-cv5h, GHSA-jg8v-48h5-wgxg). osmd-audio-player
+  # 0.7.0 is its last release and asks for opensheetmusicdisplay ^0.8.4, whose
+  # last release pins jszip 3.4.0. Nothing loads that copy: the player imports
+  # opensheetmusicdisplay in its own test file only. 3.10.1 is the jszip the
+  # app's opensheetmusicdisplay pins, so no new version enters the tree.
+  'opensheetmusicdisplay@0.8.7>jszip': 3.10.1
 patchedDependencies:
   osmd-audio-player@0.7.0: patches/osmd-audio-player@0.7.0.patch
