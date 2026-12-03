@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 
+import type { Table } from 'dexie';
 import { defineStore } from 'pinia';
 
 import { type AuthData, type UserData, db } from '@/db';
@@ -10,6 +11,24 @@ import {
     noteRestoredFromCopy,
     readSessionCopy,
 } from '@/services/sessionCopy';
+
+/**
+ * Put the one row of the table in place of the one there, in one transaction:
+ * afterwards the new row is there, or the old one still is.
+ *
+ * As two steps — a clear, then an add — a page that ended between them left the
+ * table empty: a tab closed, or a phone putting the app away, while the profile
+ * came in (every visit to the Einstellungen reads it) or a renewal was saved.
+ * The next start found tokens without a user, or a user without tokens, and the
+ * reader was signed out without the server having said so. The copy beside the
+ * database (services/sessionCopy) only steps in when both are gone.
+ */
+function replaceRow<T>(table: Table<T, string>, row: T): Promise<void> {
+    return db.transaction('rw', table, async () => {
+        await table.clear();
+        await table.add(row);
+    });
+}
 
 export const useUserStore = defineStore('user', () => {
     // State
@@ -102,8 +121,7 @@ export const useUserStore = defineStore('user', () => {
 
     async function saveAuthData(data: AuthData) {
         try {
-            await db.auth.clear();
-            await db.auth.add(data);
+            await replaceRow(db.auth, data);
             authData.value = data;
             keepSessionCopy(user.value, data);
         } catch (err) {
@@ -115,8 +133,7 @@ export const useUserStore = defineStore('user', () => {
 
     async function saveUserData(data: UserData) {
         try {
-            await db.users.clear();
-            await db.users.add(data);
+            await replaceRow(db.users, data);
             user.value = data;
             keepSessionCopy(data, authData.value);
         } catch (err) {
