@@ -217,6 +217,10 @@ test('a hymn can be favourited and shows up in Favoriten', async () => {
  * the library is shared with whatever runs next.
  */
 test('the Tonhöhe control moves the playback and leaves the engraving alone', async () => {
+    // Three hymns drawn, the Einstellungen twice and three sizes: WebKit alone
+    // took 28 of the default 30 seconds, and with the other engines beside it
+    // ran out — and a serial file skips everything after a test that does.
+    test.setTimeout(90_000);
     await openFirstSong();
     await expect(page.getByRole('button', { name: 'Wiedergabe' })).toBeVisible({
         timeout: 30_000,
@@ -374,10 +378,13 @@ test('paging through hymns builds no audio engine and leaves nothing outstanding
         // Recorded so the assertion below can prove it is watching something.
         // A wrap that silently failed would report zero contexts forever.
         const wrapped: string[] = [];
+        const present: string[] = [];
         w.__gbWrapped = wrapped;
+        w.__gbPresent = present;
         for (const name of ['AudioContext', 'webkitAudioContext']) {
             const Original = w[name] as (new (...args: never[]) => unknown) | undefined;
             if (typeof Original !== 'function') continue;
+            present.push(name);
             w[name] = new Proxy(Original, {
                 construct(target, args, newTarget) {
                     w.__gbContexts = ((w.__gbContexts as number) ?? 0) + 1;
@@ -426,25 +433,40 @@ test('paging through hymns builds no audio engine and leaves nothing outstanding
             __gbContexts: number;
             __gbBlobs: Set<string>;
             __gbWrapped: string[];
+            __gbPresent: string[];
         };
         return {
             documents: w.__gbDocuments,
             contexts: w.__gbContexts,
             outstanding: [...w.__gbBlobs].length,
             wrapped: w.__gbWrapped,
+            present: w.__gbPresent,
         };
     });
 
     // Without this the two counts below would mean nothing.
     expect(counts.documents, 'the walk reloaded the page, so nothing accumulated').toBe(1);
 
-    // ...and so would the one after it, if nothing were being watched.
-    expect(counts.wrapped.length, 'no AudioContext constructor was wrapped').toBeGreaterThan(0);
+    // Playwright's WebKit on Windows is built without Web Audio: no
+    // AudioContext under either name, so there is no engine to build and none
+    // to count. The half below is then left out and said so; on a Mac WebKit
+    // has it, and it runs there. Present but not wrapped still fails.
+    if (counts.present.length === 0) {
+        test.info().annotations.push({
+            type: 'not watched',
+            description: 'this engine has no AudioContext; only the object URLs were counted',
+        });
+    } else {
+        // ...and so would the one after it, if nothing were being watched.
+        expect(counts.wrapped, 'an AudioContext constructor was not wrapped').toEqual(
+            counts.present,
+        );
 
-    // Nobody pressed play, so nothing should have been built to play with —
-    // the engine and its context are constructed on the first tap and not
-    // before. This is the half of the leak that browsing alone used to pay.
-    expect(counts.contexts, 'browsing built an audio engine nobody asked to hear').toBe(0);
+        // Nobody pressed play, so nothing should have been built to play with —
+        // the engine and its context are constructed on the first tap and not
+        // before. This is the half of the leak that browsing alone used to pay.
+        expect(counts.contexts, 'browsing built an audio engine nobody asked to hear').toBe(0);
+    }
 
     // Every hymn in the recording carries its engraving as inline SVG, so the
     // <img> path that mints an object URL is not the one exercised here — this

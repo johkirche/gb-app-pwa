@@ -89,10 +89,16 @@
                         >
                             {{ songOfTheWeek.index }}
                         </span>
-                        <span class="block min-w-0">
+                        <!-- At 200% one word of a title — „Weihnachtsbaum" — is
+                             wider than the card. The title hyphenates (lang="de"),
+                             with break-word for engines without a German
+                             dictionary; stacked, the column stretches to the card,
+                             or items-start would size it to that word and nothing
+                             would break. -->
+                        <span class="block min-w-0 @max-[17rem]:self-stretch">
                             <span class="label-micro block text-flourish">Lied der Woche</span>
                             <span
-                                class="mt-1.5 block font-hymnal text-2xl font-normal leading-tight"
+                                class="mt-1.5 block hyphens-auto font-hymnal text-2xl font-normal leading-tight [overflow-wrap:break-word]"
                             >
                                 {{ songOfTheWeek.titel }}
                             </span>

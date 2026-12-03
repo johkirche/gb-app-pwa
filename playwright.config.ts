@@ -25,7 +25,13 @@ export default defineConfig({
     // A stray .only would quietly shrink the suite to one case in CI.
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    // Six at most, not Playwright's half of the cores. Every worker is a browser
+    // against the one dev server, and on a 24-thread machine the twelve that
+    // half gave were no faster than six (6.6 against 6.4 minutes for the whole
+    // suite) — they only left Firefox navigations hanging past their test's
+    // budget, a different few each run, until whatever came after them in a
+    // serial file was skipped. At six the suite ran through.
+    workers: process.env.CI ? 1 : 6,
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         baseURL,
@@ -55,7 +61,16 @@ export default defineConfig({
      */
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+        // Firefox gets twice the default budget. Against the dev server every
+        // module is a request of its own, and a Firefox page load among six
+        // browsers took up to 14s. At 30s a different Firefox test ran out of
+        // time on every full run — none on Chromium or WebKit, though WebKit
+        // is no faster, perhaps because its tests come last, when the load
+        // is easing — and each passed when run alone.
+        // A test that runs out skips the rest of its serial file, so one slow
+        // load cost five or six results. The tests watch what the app does,
+        // not how fast, and a real hang still fails, a minute later.
+        { name: 'firefox', use: { ...devices['Desktop Firefox'] }, timeout: 60_000 },
         { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     ],
     webServer: {
