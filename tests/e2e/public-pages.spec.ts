@@ -68,7 +68,14 @@ for (const { path, heading, contains, asks } of PAGES) {
 
         // It stayed: a public route must not bounce to the sign-in.
         expect(new URL(page.url()).pathname).toBe(path);
-        await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+        // The load event comes before the app has mounted: on the dev server
+        // every module is still its own request, and a Firefox that is one of
+        // six browsers at once was seen still on the splash 5s later (only the
+        // logo in the page). What this guards is that the page renders, not
+        // how fast — so the first look gets the time the others take.
+        await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible({
+            timeout: 15_000,
+        });
         await expect(page.getByText(contains).first()).toBeVisible();
 
         if (asks) {

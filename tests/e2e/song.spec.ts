@@ -217,6 +217,10 @@ test('a hymn can be favourited and shows up in Favoriten', async () => {
  * the library is shared with whatever runs next.
  */
 test('the Tonhöhe control moves the playback and leaves the engraving alone', async () => {
+    // Three hymns drawn, the Einstellungen twice and three sizes: WebKit alone
+    // took 28 of the default 30 seconds, and with the other engines beside it
+    // ran out — and a serial file skips everything after a test that does.
+    test.setTimeout(90_000);
     await openFirstSong();
     await expect(page.getByRole('button', { name: 'Wiedergabe' })).toBeVisible({
         timeout: 30_000,
