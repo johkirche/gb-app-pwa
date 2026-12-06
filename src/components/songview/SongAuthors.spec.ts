@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 
+import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 
 import SongAuthors from '@/components/songview/SongAuthors.vue';
@@ -28,7 +29,10 @@ function song(partial: Partial<Song> = {}): Song {
 
 // RouterLink kommt aus dem Router, den es im Test nicht gibt — als Anker
 // gestubbt bleibt das `to` als Attribut sichtbar und damit prüfbar.
+// Die Kategorien kommen über die Einstellungen (useSongCategories), also
+// braucht die Komponente einen Store.
 const global = {
+    plugins: [createPinia()],
     stubs: {
         RouterLink: {
             props: ['to'],

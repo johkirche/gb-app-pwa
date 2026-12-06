@@ -86,7 +86,9 @@ function waitForNavigation(router: Router): Promise<void> {
  * has nothing to do with categories that were left on the list days ago: kept,
  * they could hide the very song the reader just came from.
  *
- * `songCategories` are the song's categories as the list names them.
+ * `songCategories` are the song's categories as the list names them
+ * (useSongCategories): the book's groups or the recorded ones, whichever the
+ * filter was set in.
  */
 export function songFilterLink(
     songCategories: string[],

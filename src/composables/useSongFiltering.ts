@@ -52,10 +52,22 @@ function createDefaultFilters(): FilterState {
     };
 }
 
+/** Die genauen Kategorien eines Liedes, wie sie erfasst sind. */
+function recordedCategories(song: Song): string[] {
+    return song.kategorien.map((category) => category.name);
+}
+
 /**
- * Composable for song filtering logic
+ * Composable for song filtering logic.
+ *
+ * `categoriesOf` names a song's categories as the list shows them — the
+ * book's groups or the recorded ones (useSongCategories). The category filter
+ * offers and matches those names, so what the reader picks is what the rows say.
  */
-export function useSongFiltering(songs: Ref<Song[]>) {
+export function useSongFiltering(
+    songs: Ref<Song[]>,
+    categoriesOf: (song: Song) => string[] = recordedCategories,
+) {
     // Filter state
     const filters = ref<FilterState>(createDefaultFilters());
 
@@ -91,8 +103,8 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         const categoryCount = new Map<string, number>();
 
         for (const song of songs.value) {
-            for (const cat of song.kategorien) {
-                categoryCount.set(cat.name, (categoryCount.get(cat.name) || 0) + 1);
+            for (const name of categoriesOf(song)) {
+                categoryCount.set(name, (categoryCount.get(name) || 0) + 1);
             }
         }
 
@@ -211,7 +223,7 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         // Category filter
         if (f.selectedCategories.length > 0) {
             result = result.filter((song) =>
-                song.kategorien.some((cat) => f.selectedCategories.includes(cat.name)),
+                categoriesOf(song).some((name) => f.selectedCategories.includes(name)),
             );
         }
 

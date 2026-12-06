@@ -261,11 +261,11 @@
                                         />
                                     </span>
                                     <span
-                                        v-if="formatCategories(song.kategorien)"
+                                        v-if="formatCategories(song, activeSearchTerms)"
                                         class="label-micro text-muted-foreground [overflow-wrap:anywhere]"
                                     >
                                         <SearchHighlight
-                                            :text="formatCategories(song.kategorien)"
+                                            :text="formatCategories(song, activeSearchTerms)"
                                             :terms="activeSearchTerms"
                                         />
                                     </span>
@@ -386,6 +386,7 @@ import { toast } from 'vue-sonner';
 
 import { useFavoritesStore } from '@/stores/favorites';
 import { useNavigationContextStore } from '@/stores/navigationContext';
+import { usePreferencesStore } from '@/stores/preferences';
 import { useServiceStore } from '@/stores/service';
 import { useSongsStore } from '@/stores/songs';
 
@@ -393,6 +394,7 @@ import { useCurrentDate } from '@/composables/useCurrentDate';
 import { useKeepAliveScroll } from '@/composables/useKeepAliveScroll';
 import { usePullToRefresh } from '@/composables/usePullToRefresh';
 import { useSessionAccess } from '@/composables/useSessionAccess';
+import { useSongCategories } from '@/composables/useSongCategories';
 import { useSongFilterHistory } from '@/composables/useSongFilterHistory';
 import { useSongFiltering } from '@/composables/useSongFiltering';
 import { type SongRanks, useSongSorting } from '@/composables/useSongSorting';
@@ -413,7 +415,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import SearchHighlight from '@/components/utils/SearchHighlight.vue';
 
-import type { Category, Song } from '@/db';
+import type { Song } from '@/db';
 import { type PanelAnchor, anchorFromEvent } from '@/lib/anchor';
 import { formatVerseNumbers } from '@/services/servicePlans';
 import { pickSongOfTheWeek } from '@/utils/songOfTheWeek';
@@ -423,6 +425,9 @@ const songsStore = useSongsStore();
 const favoritesStore = useFavoritesStore();
 const serviceStore = useServiceStore();
 const navigationContext = useNavigationContextStore();
+const preferencesStore = usePreferencesStore();
+// The book's categories or the recorded ones, as Einstellungen › Darstellung says
+const { categoryNames, formatCategories } = useSongCategories();
 const { songs, isLoading, error, lastSyncTime, hasSongs, isSyncing, syncProgress } =
     storeToRefs(songsStore);
 const { isLoggedIn } = useSessionAccess();
@@ -510,7 +515,20 @@ const {
     toggleMelodie,
     clearAllFilters,
     clearFiltersKeepSearch,
-} = useSongFiltering(songs);
+} = useSongFiltering(songs, categoryNames);
+
+// Switching between the book's categories and the recorded ones renames them,
+// and a filter on a name the list no longer offers would quietly empty it. What
+// still exists under the new naming stays — Advent is Advent in both.
+watch(
+    () => preferencesStore.kategorien,
+    () => {
+        const offered = new Set(availableCategories.value.map((option) => option.value));
+        filters.value.selectedCategories = filters.value.selectedCategories.filter((name) =>
+            offered.has(name),
+        );
+    },
+);
 
 // Warum ein Lied in der Trefferliste steht, wenn nicht wegen seines Titels.
 //
@@ -604,7 +622,7 @@ const songOfTheWeek = computed(() =>
 const songOfTheWeekMeta = computed(() => {
     const song = songOfTheWeek.value;
     if (!song) return '';
-    const category = song.kategorien?.[0]?.name ?? '';
+    const category = categoryNames(song)[0] ?? '';
     const verseCount = song.strophen?.length ?? 0;
     const verseLabel = verseCount === 1 ? '1 Strophe' : `${verseCount} Strophen`;
     return [category, verseLabel].filter(Boolean).join(' · ').toUpperCase();
@@ -853,16 +871,6 @@ function navigateToSong(songId: string) {
         songIds: sortedSongs.value.map((song) => song.id),
     });
     router.push(`/songs/${songId}`);
-}
-
-// Format categories for display. „Schutz/Geleit/Kraft/Hilfe" is one word to a
-// line breaker, and set in tracked capitals it is wider than a phone at large
-// Größe — so it may break after each slash (a zero-width space, unseen).
-function formatCategories(categories: Category[]): string {
-    return categories
-        .map((c) => c.name?.trim().replaceAll('/', '/​'))
-        .filter((name): name is string => !!name)
-        .join(', ');
 }
 
 // Format sync time for display

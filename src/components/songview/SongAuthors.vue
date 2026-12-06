@@ -26,7 +26,7 @@
                 <template v-for="(segment, segIdx) in line.segments" :key="segIdx">
                     <RouterLink
                         v-if="segment.filterName"
-                        :to="songFilterLink(categoryNames, { autor: segment.filterName })"
+                        :to="songFilterLink(categoryNames(song), { autor: segment.filterName })"
                         class="break-words underline decoration-dotted underline-offset-[3px] transition-colors hover:text-primary active:text-primary"
                         :aria-label="`Lieder von ${segment.filterName} anzeigen`"
                     >
@@ -63,7 +63,7 @@
                          unter dem Unterstrich und riss den Link in eine zweite
                          Zeile, sobald die Zeile die Spalte ausfüllte. -->
                         <RouterLink
-                            :to="songFilterLink(categoryNames, { weise: line.weise.id })"
+                            :to="songFilterLink(categoryNames(song), { weise: line.weise.id })"
                             class="whitespace-nowrap underline decoration-dotted underline-offset-[3px] transition-colors hover:text-primary active:text-primary"
                             :aria-label="`Lieder auf derselben Weise anzeigen (${line.weise.label})`"
                         >
@@ -82,6 +82,7 @@ import { type Component, computed } from 'vue';
 import { BookOpen, FileText, Music2 } from 'lucide-vue-next';
 import { RouterLink } from 'vue-router';
 
+import { useSongCategories } from '@/composables/useSongCategories';
 import { songFilterLink } from '@/composables/useSongFilterHistory';
 
 import type { Song } from '@/db';
@@ -91,7 +92,7 @@ const props = defineProps<{
     song: Song;
 }>();
 
-const categoryNames = computed(() => props.song.kategorien.map((category) => category.name));
+const { categoryNames } = useSongCategories();
 
 const lineIcons: Partial<Record<FooterLineKind, Component>> = {
     text: FileText,

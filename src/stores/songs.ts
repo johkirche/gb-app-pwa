@@ -13,10 +13,12 @@ import {
 import { type Song, db } from '@/db';
 import { READER_META_KEYS } from '@/db/metaKeys';
 import { syncBibelstellen } from '@/services/bibelstellenSync';
+import { syncBuchKategorien } from '@/services/buchKategorienSync';
 import { setDemoKey } from '@/services/demoAccess';
 import { isSessionEndedError } from '@/services/errorHandler';
 import { NOTATION_BUNDLE_MIN_FILES, syncNotationBundle } from '@/services/notationBundleSync';
 import { requestPersistentStorage } from '@/services/storage';
+import { loadBuchKategorien, reloadBuchKategorien } from '@/utils/buchKategorien';
 import {
     type SongManifestEntry,
     buildFileStamps,
@@ -82,6 +84,11 @@ export const useSongsStore = defineStore('songs', () => {
             error.value = null;
             isLoading.value = true;
             const allSongs = await db.songs.toArray();
+            // Vor den Liedern, damit die Liste gleich nach dem Buch einteilt
+            // und nicht erst genau und dann um. Ohne sie geht es auch.
+            await loadBuchKategorien().catch((err: unknown) =>
+                console.warn('Buchkategorien not loaded:', err),
+            );
             songs.value = allSongs;
 
             const demoRow = await db.meta.get(DEMO_KEY_ROW);
@@ -445,6 +452,14 @@ export const useSongsStore = defineStore('songs', () => {
                 console.warn('Bibelstellen not synced:', err);
             }
 
+            // The book's own categories, likewise an extra (utils/buchKategorien).
+            try {
+                await syncBuchKategorien();
+            } catch (err) {
+                if (isSessionEndedError(err)) throw err;
+                console.warn('Buchkategorien not synced:', err);
+            }
+
             if (manifest) {
                 await persistFileStamps(
                     buildFileStamps(
@@ -702,6 +717,7 @@ export const useSongsStore = defineStore('songs', () => {
             lastSyncTime.value = null;
             failedFiles.value = [];
             // The rows went with db.meta.
+            void reloadBuchKategorien().catch(() => undefined);
             demoKey.value = null;
             setDemoKey(null);
             demoPlayback.value = false;

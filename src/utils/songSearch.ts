@@ -8,6 +8,7 @@
 // Antwort brauchen, aber nur eines davon den Filterzustand der Liste hat.
 import type { Song } from '@/db';
 import { authorFilterName } from '@/utils/authorFormat';
+import { songBuchKategorien } from '@/utils/buchKategorien';
 import { countTerms, foldForSearch, longestRun, matchesTerms, snippetAround } from '@/utils/search';
 import { verseText } from '@/utils/verses';
 
@@ -41,6 +42,11 @@ export function songSearchFields(song: Song): string[] {
         song.titel,
         song.index ? String(song.index) : '',
         ...song.kategorien.map((cat) => cat.name),
+        // Die genauen Kategorien und die Gruppen des Buchs, gleich wie die Liste
+        // eingestellt ist: nach dem Buch hat ein Trostlied keine Kategorie mehr
+        // im Filter, „Trost" eingetippt findet es trotzdem, und
+        // „Reformationsfest" ist ein Wort, das jemand aus dem Buch kennt.
+        ...songBuchKategorien(song),
         ...[...song.textAutoren, ...song.melodieAutoren].map(authorFilterName),
     ].filter(Boolean);
 }

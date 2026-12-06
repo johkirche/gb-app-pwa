@@ -57,10 +57,10 @@
                         {{ entry.song.titel }}
                     </span>
                     <span
-                        v-if="entry.song.kategorien.length > 0"
+                        v-if="formatCategories(entry.song)"
                         class="mt-0.5 block text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground"
                     >
-                        {{ formatCategories(entry.song.kategorien) }}
+                        {{ formatCategories(entry.song) }}
                     </span>
                 </span>
 
@@ -89,9 +89,10 @@
 import { GripVertical } from 'lucide-vue-next';
 import { VueDraggable } from 'vue-draggable-plus';
 
+import { useSongCategories } from '@/composables/useSongCategories';
+
 import { RowActionsTrigger } from '@/components/ui/responsive-panel';
 
-import type { Category } from '@/db';
 import { longPressDirective as vLongPress } from '@/directives/longPress';
 import { type PanelAnchor, anchorFromEvent } from '@/lib/anchor';
 import type { PlaylistEntry } from '@/utils/playlistEntries';
@@ -102,6 +103,9 @@ const props = defineProps<{
     /** The entry whose menu is open, so its `⋯` stays lit while it is. */
     activeEntryId?: string | null;
 }>();
+
+// The book's categories or the recorded ones, as the reader set it
+const { formatCategories } = useSongCategories();
 
 const emit = defineEmits<{
     entryClick: [entry: PlaylistEntry];
@@ -140,9 +144,5 @@ function handleReorder(reordered: PlaylistEntry[]) {
         'reorder',
         reordered.map((entry) => entry.id),
     );
-}
-
-function formatCategories(categories: Category[]): string {
-    return categories.map((c) => c.name).join(', ');
 }
 </script>

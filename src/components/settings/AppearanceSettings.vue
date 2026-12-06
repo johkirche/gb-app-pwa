@@ -132,6 +132,31 @@
             </div>
         </div>
 
+        <!-- Wie die Liederliste Kategorien nennt und filtert. Hier und nicht
+             im Filter: zwei Arten von Kategorien nebeneinander wären dort für
+             alle Rauschen, die nur ein Lied suchen. Ohne Buchzuordnung auf dem
+             Gerät (ein Demo, ein Sync von vor ihr) ändert der Schalter nichts,
+             also fehlt er dann. -->
+        <div v-if="buchKategorienAvailable" class="px-2 py-3">
+            <div class="flex items-center gap-4">
+                <Tags class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div class="min-w-0">
+                    <p class="text-[0.9375rem]">Kategorien</p>
+                    <p class="text-sm text-muted-foreground">{{ kategorienHint }}</p>
+                </div>
+            </div>
+            <ToggleGroup
+                type="single"
+                class="mt-3 flex w-full"
+                aria-label="Kategorien"
+                :model-value="kategorien"
+                @update:model-value="onKategorienChange"
+            >
+                <ToggleGroupItem value="buch" class="flex-1">Wie im Buch</ToggleGroupItem>
+                <ToggleGroupItem value="genau" class="flex-1">Ausführlich</ToggleGroupItem>
+            </ToggleGroup>
+        </div>
+
         <!-- Left out entirely where the platform has no Screen Wake Lock API:
              a switch that provably does nothing is worse than no switch. -->
         <div v-if="wakeLockSupported" class="flex items-center justify-between gap-4 px-2 py-3">
@@ -158,7 +183,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { ArrowLeftRight, Contrast, Lightbulb, Palette, Type } from 'lucide-vue-next';
+import { ArrowLeftRight, Contrast, Lightbulb, Palette, Tags, Type } from 'lucide-vue-next';
 import type { AcceptableValue } from 'reka-ui';
 import { toast } from 'vue-sonner';
 
@@ -177,7 +202,8 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
-import type { SongPagingMode } from '@/db';
+import type { KategorienModus, SongPagingMode } from '@/db';
+import { hasBuchKategorien } from '@/utils/buchKategorien';
 
 const preferencesStore = usePreferencesStore();
 // useTheme owns persistence ('settings.theme') and applies the `dark` class, so
@@ -238,6 +264,19 @@ function onSongPagingChange(value: AcceptableValue | AcceptableValue[]) {
     if (value === 'lists' || value === 'always' || value === 'never') {
         preferencesStore.setSongPaging(value);
     }
+}
+
+const KATEGORIEN_HINTS: Record<KategorienModus, string> = {
+    buch: 'Nur die Gruppen aus dem Inhaltsverzeichnis des Gesangbuchs. Themen wie Trost oder Loblied findet die Suche',
+    genau: 'Alle Kategorien einzeln, auch Themen wie Trost, Loblied und Vertrauen',
+};
+
+const buchKategorienAvailable = computed(() => hasBuchKategorien());
+const kategorien = computed(() => preferencesStore.kategorien);
+const kategorienHint = computed(() => KATEGORIEN_HINTS[kategorien.value]);
+
+function onKategorienChange(value: AcceptableValue | AcceptableValue[]) {
+    if (value === 'buch' || value === 'genau') preferencesStore.setKategorien(value);
 }
 
 function onAkzentChange(value: AcceptableValue | AcceptableValue[]) {
