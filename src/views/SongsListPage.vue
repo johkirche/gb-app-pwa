@@ -1,31 +1,30 @@
 <template>
     <!-- relative: positioning context for the absolute IndexScroll strip -->
     <div class="relative flex h-full flex-col bg-background">
-        <!-- Toolbar with Search, Filter, Sort — outside the scroll container, so
-             sticky section headers inside <main> dock at top-0 -->
+        <!-- Toolbar with Search and Filter — outside the scroll container.
+             The back arrow only for a reader who came here from a song (a tap
+             on an author or a Weise): the list is a tab root otherwise, and
+             there is nothing behind it to go back to. -->
         <SongToolbar
             title="Lieder"
-            :show-back="false"
+            :show-back="cameFromSong"
             :search-query="filters.searchQuery"
             :search-scope="filters.searchScope"
             :selected-categories="filters.selectedCategories"
             :selected-authors="filters.selectedAuthors"
             :active-melodien="activeMelodien"
-            :filter-index-range="filters.indexRange"
             :active-filter-count="activeFilterCount"
             :has-active-filters="hasActiveFilters"
-            :sort-mode="sortMode"
             :result-count="filteredSongs.length"
             :total-count="songs.length"
+            @back="router.back()"
             @search="setSearchQuery"
             @set-search-scope="setSearchScope"
             @clear-search="clearSearch"
             @open-filters="toggleFilters"
-            @open-sort="toggleSortOptions"
             @toggle-category="toggleCategory"
             @toggle-author="toggleAuthor"
             @toggle-melodie="toggleMelodie"
-            @set-index-range="setIndexRange"
         />
 
         <!-- Index rail: overlays <main> but stays outside it so it never scrolls;
@@ -206,14 +205,13 @@
                 <div v-else class="songs-list">
                     <template v-for="section in sortedSections" :key="section.key">
                         <!-- Section heading. Always in the document — it is how a
-                             screen reader walks 500 hymns — but only inked in the
-                             sort modes where a divider tells the reader something
-                             the rows do not already say. -->
+                             screen reader walks 500 hymns — but never inked: the
+                             numbers on the rows already say where a block starts. -->
                         <SongSectionHeader
                             :section-key="section.key"
                             :label="section.label"
                             :spoken-label="section.spokenLabel"
-                            :visually-hidden="!showHeaders"
+                            visually-hidden
                         />
 
                         <!-- Songs in this section. The row is a wrapper, not the
@@ -263,10 +261,7 @@
                                         />
                                     </span>
                                     <span
-                                        v-if="
-                                            (!showHeaders || sortMode !== 'category') &&
-                                            formatCategories(song.kategorien)
-                                        "
+                                        v-if="formatCategories(song.kategorien)"
                                         class="label-micro text-muted-foreground [overflow-wrap:anywhere]"
                                     >
                                         <SearchHighlight
@@ -333,24 +328,12 @@
             :selected-authors="filters.selectedAuthors"
             :available-melodien="availableMelodien"
             :selected-melodien="filters.selectedMelodien"
-            :filter-index-range="filters.indexRange"
-            :index-range="indexRange"
             :has-active-filters="hasActiveFilters"
             @close="showFilters = false"
             @toggle-category="toggleCategory"
             @toggle-author="toggleAuthor"
             @toggle-melodie="toggleMelodie"
-            @set-index-range="setIndexRange"
             @clear-all="clearFiltersKeepSearch"
-        />
-
-        <!-- Sort Options -->
-        <ActionSheet
-            v-model:open="showSortOptions"
-            title="Sortierung"
-            :actions="sortSheetActions"
-            :anchor="sortAnchor"
-            align="end"
         />
 
         <!-- Song actions (row `⋯` / long-press / right-click) -->
@@ -382,11 +365,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, ref } from 'vue';
+import { computed, h, nextTick, ref, watch } from 'vue';
 import type { FunctionalComponent } from 'vue';
 
 import {
-    Check,
     ChevronRight,
     ClipboardList,
     CloudDownload,
@@ -413,7 +395,7 @@ import { usePullToRefresh } from '@/composables/usePullToRefresh';
 import { useSessionAccess } from '@/composables/useSessionAccess';
 import { useSongFilterHistory } from '@/composables/useSongFilterHistory';
 import { useSongFiltering } from '@/composables/useSongFiltering';
-import { SORT_OPTIONS, type SongRanks, useSongSorting } from '@/composables/useSongSorting';
+import { type SongRanks, useSongSorting } from '@/composables/useSongSorting';
 
 import PlaylistSelectModal from '@/components/playlist/PlaylistSelectModal.vue';
 import ServiceVersePanel from '@/components/service/ServiceVersePanel.vue';
@@ -449,7 +431,7 @@ const router = useRouter();
 // The page's single scroll container
 const scrollRef = ref<HTMLElement | null>(null);
 // KeepAlive resets scrollTop on re-attach; save/restore it (Ionic parity)
-useKeepAliveScroll(scrollRef);
+const { forget: forgetScroll } = useKeepAliveScroll(scrollRef);
 
 // Pull-to-refresh: the list is where a reader notices that content is missing
 // or out of date, so it is also where the sync belongs. The toolbar has no
@@ -520,12 +502,10 @@ const {
     availableAuthors,
     availableMelodien,
     activeMelodien,
-    indexRange,
     setSearchQuery,
     setSearchScope,
     clearSearch,
     toggleCategory,
-    setIndexRange,
     toggleAuthor,
     toggleMelodie,
     clearAllFilters,
@@ -575,19 +555,19 @@ const searchRanks = computed((): SongRanks => {
     return ranks;
 });
 
-// The filters live in the URL — /tabs/lieder?kategorie=…&autor=…&weise=…&nr=…
-// — so Back takes them off, and the song view's „andere Lieder von Luther"
-// is just a link to the filtered list.
-useSongFilterHistory(filters);
+// The filters live in the URL — /tabs/lieder?kategorie=…&autor=…&weise=… — so
+// Back takes them off, and the song view's „andere Lieder von Luther" is just
+// a link to the filtered list.
+const { cameFromSong } = useSongFilterHistory(filters);
 
 // Sorting - applied to filtered songs
-const { sortMode, showHeaders, showIndexScroll, sortedSections, sortedSongs, indexItems } =
-    useSongSorting(filteredSongs, searchRanks);
+const { showIndexScroll, sortedSections, sortedSongs, indexItems } = useSongSorting(
+    filteredSongs,
+    searchRanks,
+);
 
 // UI State. Each panel keeps the element (or click point) it was opened from —
 // that is what its desktop popover form hangs off.
-const showSortOptions = ref(false);
-const sortAnchor = ref<PanelAnchor>(null);
 const showFilters = ref(false);
 const filterAnchor = ref<PanelAnchor>(null);
 const activeSection = ref<string>('');
@@ -609,11 +589,6 @@ const selectedSong = computed(
 function toggleFilters(anchor: PanelAnchor) {
     filterAnchor.value = anchor;
     showFilters.value = !showFilters.value;
-}
-
-function toggleSortOptions(anchor: PanelAnchor) {
-    sortAnchor.value = anchor;
-    showSortOptions.value = !showSortOptions.value;
 }
 
 // --- Lied der Woche (ported from the former home screen) ---
@@ -654,25 +629,6 @@ const isIndexScrollerVisible = computed(() => {
 
 // Filled-heart icon for the "favorite" action row (class/size fall through)
 const HeartFilled: FunctionalComponent = () => h(Heart, { fill: 'currentColor' });
-
-// Action sheet actions for sort options (handler runs before the sheet closes)
-const sortSheetActions = computed<ActionSheetAction[]>(() => [
-    ...SORT_OPTIONS.map((option) => ({
-        label: option.label,
-        icon: sortMode.value === option.value ? Check : undefined,
-        handler: () => {
-            sortMode.value = option.value;
-            // Reset active section when changing sort mode
-            if (sortedSections.value.length > 0) {
-                activeSection.value = sortedSections.value[0].key;
-            }
-        },
-    })),
-    {
-        label: 'Abbrechen',
-        role: 'cancel' as const,
-    },
-]);
 
 // Song action sheet actions. `selectedSongId` deliberately survives the sheet
 // closing — the playlist modal opened from the second handler still needs it.
@@ -790,19 +746,9 @@ function onSongAddedToPlaylist(_playlistId: string) {
     // Could show a toast notification here
 }
 
-// Vertical room reserved at the top of the scroll container: the sticky section
-// divider (measured live, when shown) plus a little breathing room. The toolbar
-// no longer matters here — it sits outside the scroll container.
-function getStickyOffset(): number {
-    const GAP = 8; // small breathing room below the header
-
-    let offset = GAP;
-    if (showHeaders.value) {
-        const divider = document.querySelector('.section-header') as HTMLElement | null;
-        if (divider) offset += divider.getBoundingClientRect().height;
-    }
-    return offset;
-}
+// A little breathing room above the row a jump lands on. The toolbar does not
+// count — it sits outside the scroll container.
+const JUMP_GAP = 8;
 
 // Scroll to a specific section - always scroll to first item in section
 function scrollToSection(sectionKey: string) {
@@ -811,7 +757,7 @@ function scrollToSection(sectionKey: string) {
         return;
     }
 
-    // Always find the first item in the section (works for all sort modes)
+    // The first row of the block
     const firstItem = document.querySelector(
         `[data-section="${sectionKey}"]`,
     ) as HTMLElement | null;
@@ -823,8 +769,7 @@ function scrollToSection(sectionKey: string) {
     // from where it currently is to just below the scroll container's top edge
     // (clearing the sticky section header, if any).
     const delta =
-        firstItem.getBoundingClientRect().top -
-        (scrollEl.getBoundingClientRect().top + getStickyOffset());
+        firstItem.getBoundingClientRect().top - (scrollEl.getBoundingClientRect().top + JUMP_GAP);
 
     scrollEl.scrollTo({ top: Math.max(0, scrollEl.scrollTop + delta), behavior: 'smooth' });
 }
@@ -851,9 +796,9 @@ function updateActiveSection() {
     // now in scroll-container-relative coordinates)
     for (let i = sortedSections.value.length - 1; i >= 0; i--) {
         const section = sortedSections.value[i];
-        const element = showHeaders.value
-            ? document.getElementById(`section-${section.key}`)
-            : (document.querySelector(`[data-section="${section.key}"]`) as HTMLElement | null);
+        const element = document.querySelector(
+            `[data-section="${section.key}"]`,
+        ) as HTMLElement | null;
 
         if (element && element.getBoundingClientRect().top - containerTop <= 150) {
             if (activeSection.value !== section.key) {
@@ -863,6 +808,31 @@ function updateActiveSection() {
         }
     }
 }
+
+// A different filter or search is a different list, and it starts at its top.
+// The rail's mark goes with it: it is only moved by scrolling, and a filter
+// taken off brought the rail back still marking the block it had been left on
+// — „300" over a list standing at 1.
+//
+// The scroll position KeepAlive would put back is dropped as well. Arriving
+// from a song with a new filter happens while the page is coming back, and its
+// restore would otherwise land the new list halfway down the old one.
+watch(
+    () =>
+        JSON.stringify([
+            filters.value.searchQuery,
+            filters.value.searchScope,
+            filters.value.selectedCategories,
+            filters.value.selectedAuthors,
+            filters.value.selectedMelodien,
+        ]),
+    async () => {
+        forgetScroll();
+        await nextTick();
+        scrollRef.value?.scrollTo({ top: 0 });
+        activeSection.value = sortedSections.value[0]?.key ?? '';
+    },
+);
 
 // What the bar under a song calls this list. A reader who searched or filtered
 // is paging through what they found, and the bar should say so rather than

@@ -7,6 +7,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import {
     filtersFromQuery,
     filtersToQuery,
+    songFilterLink,
+    songsListPath,
     useSongFilterHistory,
 } from '@/composables/useSongFilterHistory';
 import { type FilterState } from '@/composables/useSongFiltering';
@@ -16,7 +18,6 @@ function emptyFilters(): FilterState {
         searchQuery: '',
         searchScope: 'text',
         selectedCategories: [],
-        indexRange: null,
         selectedAuthors: [],
         selectedMelodien: [],
     };
@@ -35,10 +36,11 @@ async function setup(start = '/tabs/lieder') {
     await router.isReady();
 
     const filters = ref(emptyFilters());
+    let history!: ReturnType<typeof useSongFilterHistory>;
     mount(
         defineComponent({
             setup() {
-                useSongFilterHistory(filters);
+                history = useSongFilterHistory(filters);
                 return () => h('div');
             },
         }),
@@ -46,7 +48,7 @@ async function setup(start = '/tabs/lieder') {
     );
     await settle();
 
-    return { router, filters };
+    return { router, filters, cameFromSong: history.cameFromSong };
 }
 
 async function settle() {
@@ -73,15 +75,13 @@ describe('Filter in der Adresse', () => {
             selectedCategories: ['Advent', 'Weihnachten'],
             selectedAuthors: ['Martin Luther'],
             selectedMelodien: ['3'],
-            indexRange: { min: 10, max: 80 },
         };
         expect(filtersToQuery(f)).toEqual({
             kategorie: ['Advent', 'Weihnachten'],
             autor: ['Martin Luther'],
             weise: ['3'],
-            nr: '10-80',
         });
-        expect(filtersFromQuery({ ...filtersToQuery(f), nr: '10-80' } as never)).toEqual(f);
+        expect(filtersFromQuery(filtersToQuery(f) as never)).toEqual(f);
     });
 });
 
@@ -103,14 +103,14 @@ describe('Filter in der Browser-Historie', () => {
 
         filters.value.selectedCategories.push('Advent');
         await settle();
-        filters.value.indexRange = { min: 1, max: 50 };
+        filters.value.selectedMelodien.push('3');
         await settle();
-        expect(router.currentRoute.value.fullPath).toBe('/tabs/lieder?kategorie=Advent&nr=1-50');
+        expect(router.currentRoute.value.fullPath).toBe('/tabs/lieder?kategorie=Advent&weise=3');
 
         await back(router);
         expect(router.currentRoute.value.fullPath).toBe('/tabs/lieder');
         expect(filters.value.selectedCategories).toEqual([]);
-        expect(filters.value.indexRange).toBeNull();
+        expect(filters.value.selectedMelodien).toEqual([]);
     });
 
     it('hinterlässt keinen toten Eintrag, wenn der letzte Filter von Hand abgeht', async () => {
@@ -157,5 +157,49 @@ describe('Filter in der Browser-Historie', () => {
         expect(filters.value.selectedAuthors).toEqual(['Martin Luther']);
         expect(filters.value.selectedCategories).toEqual([]);
         expect(filters.value.searchQuery).toBe('');
+    });
+});
+
+describe('Aus dem Lied in die Liste', () => {
+    it('nimmt die Kategorien der Liste mit, aus der das Lied kam', () => {
+        songsListPath.value = '/tabs/lieder?kategorie=Advent&kategorie=Heiligabend&autor=Luther';
+        const link = songFilterLink(['Heiligabend'], { autor: 'geistlich Olmütz 1847' });
+
+        // Der Autor ersetzt den alten, die Kategorien bleiben — beide.
+        expect(link.query).toEqual({
+            kategorie: ['Advent', 'Heiligabend'],
+            autor: 'geistlich Olmütz 1847',
+        });
+    });
+
+    it('lässt Kategorien zurück, unter denen das Lied gar nicht steht', () => {
+        // Aus einer Playlist geöffnet, während die Liste noch auf Advent stand
+        songsListPath.value = '/tabs/lieder?kategorie=Advent';
+        const link = songFilterLink(['Trost'], { weise: '42' });
+
+        expect(link.query).toEqual({ weise: '42' });
+    });
+
+    it('zeigt den Pfeil zurück nur, wer aus dem Lied kommt — auch nach einem weiteren Filter', async () => {
+        const { router, filters, cameFromSong } = await setup();
+        expect(cameFromSong.value).toBe(false);
+
+        songsListPath.value = '/tabs/lieder';
+        await router.push('/songs/1');
+        await router.push(songFilterLink(['Advent'], { autor: 'Martin Luther' }));
+        await settle();
+        expect(cameFromSong.value).toBe(true);
+
+        filters.value.selectedCategories.push('Advent');
+        await settle();
+        expect(router.currentRoute.value.fullPath).toBe(
+            '/tabs/lieder?kategorie=Advent&autor=Martin+Luther',
+        );
+        expect(cameFromSong.value).toBe(true);
+
+        await back(router);
+        expect(router.currentRoute.value.name).toBe('Song');
+        await back(router);
+        expect(cameFromSong.value).toBe(false);
     });
 });

@@ -52,7 +52,7 @@ describe('SongAuthors – Choralbuchnummer', () => {
         const wrapper = mount(SongAuthors, { props: { song: song() }, global });
 
         const link = wrapper.findAll('a').find((a) => a.text().includes('Choralbuch'));
-        expect(JSON.parse(link!.attributes('data-to')!)).toEqual({
+        expect(JSON.parse(link!.attributes('data-to')!)).toMatchObject({
             path: '/tabs/lieder',
             query: { weise: '3' },
         });

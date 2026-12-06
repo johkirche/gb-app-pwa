@@ -10,15 +10,19 @@ export interface FilterState {
     /** Ob die Suche auch durch die Strophen geht — sie tut es, bis jemand sie einengt. */
     searchScope: SearchScope;
     selectedCategories: string[]; // Category names
-    indexRange: { min: number; max: number } | null;
     selectedAuthors: string[]; // Author full names
     selectedMelodien: string[]; // Melodie-IDs (die Weise, nicht ihr Titel)
 }
+
+/** Was jemand an den Liedern geschrieben hat: den Text, die Melodie oder beides. */
+export type AuthorRole = 'text' | 'melodie' | 'beide';
 
 export interface FilterOption {
     label: string;
     value: string;
     count?: number;
+    /** Nur bei Autoren: woran sie mitgeschrieben haben, über alle ihre Lieder. */
+    role?: AuthorRole;
 }
 
 /** Eine Weise des Bestands: die Melodie, unter der ihre Lieder zusammenfinden. */
@@ -43,7 +47,6 @@ function createDefaultFilters(): FilterState {
         // etwas umgelegt zu haben. Eingeengt wird auf Wunsch (Suchoptionen).
         searchScope: 'text',
         selectedCategories: [],
-        indexRange: null,
         selectedAuthors: [],
         selectedMelodien: [],
     };
@@ -68,7 +71,6 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         const f = filters.value;
         return (
             f.selectedCategories.length > 0 ||
-            f.indexRange !== null ||
             f.selectedAuthors.length > 0 ||
             f.selectedMelodien.length > 0
         );
@@ -79,7 +81,6 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         const f = filters.value;
         let count = 0;
         if (f.selectedCategories.length > 0) count++;
-        if (f.indexRange !== null) count++;
         if (f.selectedAuthors.length > 0) count++;
         if (f.selectedMelodien.length > 0) count++;
         return count;
@@ -104,25 +105,42 @@ export function useSongFiltering(songs: Ref<Song[]>) {
             }));
     });
 
-    // Available authors from songs (for filter options)
+    // Available authors from songs (for filter options). Texter und Komponisten
+    // stehen in einer Liste, weil viele beides sind — Luther schrieb Text und
+    // Weise —, aber jeder trägt seine Rolle mit, damit die Liste sie zeigen kann.
     const availableAuthors = computed((): FilterOption[] => {
-        const authorCount = new Map<string, number>();
+        const byName = new Map<string, { count: number; text: boolean; melodie: boolean }>();
 
         for (const song of songs.value) {
-            for (const author of [...song.textAutoren, ...song.melodieAutoren]) {
-                const fullName = authorFilterName(author);
-                if (fullName) {
-                    authorCount.set(fullName, (authorCount.get(fullName) || 0) + 1);
-                }
+            // Je Lied einmal gezählt, auch wer Text und Melodie geschrieben hat:
+            // die Zahl sagt, wie viele Lieder der Filter zeigt.
+            const roles = new Map<string, { text: boolean; melodie: boolean }>();
+            for (const author of song.textAutoren) {
+                const name = authorFilterName(author);
+                if (name)
+                    roles.set(name, { text: true, melodie: roles.get(name)?.melodie ?? false });
+            }
+            for (const author of song.melodieAutoren) {
+                const name = authorFilterName(author);
+                if (name) roles.set(name, { text: roles.get(name)?.text ?? false, melodie: true });
+            }
+
+            for (const [name, role] of roles) {
+                const known = byName.get(name) ?? { count: 0, text: false, melodie: false };
+                known.count++;
+                known.text ||= role.text;
+                known.melodie ||= role.melodie;
+                byName.set(name, known);
             }
         }
 
-        return Array.from(authorCount.entries())
+        return Array.from(byName.entries())
             .sort(([a], [b]) => a.localeCompare(b, 'de'))
-            .map(([name, count]) => ({
+            .map(([name, { count, text, melodie }]) => ({
                 label: name,
                 value: name,
                 count,
+                role: text && melodie ? 'beide' : melodie ? 'melodie' : 'text',
             }));
     });
 
@@ -178,16 +196,6 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         melodien.value.filter((m) => filters.value.selectedMelodien.includes(m.id)),
     );
 
-    // Index range from songs
-    const indexRange = computed(() => {
-        if (songs.value.length === 0) return { min: 1, max: 100 };
-        const indices = songs.value.map((s) => s.index);
-        return {
-            min: Math.min(...indices),
-            max: Math.max(...indices),
-        };
-    });
-
     // Apply all filters to songs
     const filteredSongs = computed((): Song[] => {
         let result = songs.value;
@@ -204,13 +212,6 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         if (f.selectedCategories.length > 0) {
             result = result.filter((song) =>
                 song.kategorien.some((cat) => f.selectedCategories.includes(cat.name)),
-            );
-        }
-
-        // Index range filter
-        if (f.indexRange) {
-            result = result.filter(
-                (song) => song.index >= f.indexRange!.min && song.index <= f.indexRange!.max,
             );
         }
 
@@ -271,10 +272,6 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         }
     }
 
-    function setIndexRange(range: { min: number; max: number } | null) {
-        filters.value.indexRange = range;
-    }
-
     function toggleAuthor(authorName: string) {
         const idx = filters.value.selectedAuthors.indexOf(authorName);
         if (idx >= 0) {
@@ -330,14 +327,12 @@ export function useSongFiltering(songs: Ref<Song[]>) {
         availableAuthors,
         availableMelodien,
         activeMelodien,
-        indexRange,
 
         // Actions
         setSearchQuery,
         setSearchScope,
         clearSearch,
         toggleCategory,
-        setIndexRange,
         toggleAuthor,
         setAuthors,
         toggleMelodie,
