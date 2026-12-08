@@ -113,7 +113,7 @@ async function seed() {
         for (let day = 1; day <= 8; day++) await leseplan.setDayDone(day, true);
 
         await setLastRead({ slug: 'psalm', chapter: 41 });
-        status.value = 'Fertig. Bibel-Reiter und ein Kapitel ansehen (z. B. Psalm 23).';
+        status.value = 'Fertig. Bibel und ein Kapitel ansehen (z. B. Psalm 23).';
     } catch (err) {
         console.error('Seeding the demo data failed:', err);
         status.value = 'Fehlgeschlagen – siehe Konsole (offline? die Bibelbücher werden geladen).';

@@ -83,7 +83,7 @@
             </p>
             <p class="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                 <Bookmark class="size-3.5 fill-current text-flourish" />
-                Psalm 23,4 — oben im Bibel-Reiter wiederzufinden
+                Psalm 23,4 — oben auf der Bibelseite wiederzufinden
             </p>
         </template>
 
@@ -196,13 +196,13 @@ const COLORS = ['gelb', 'gruen', 'blau', 'rosa'] as const;
 const HOW: Record<keyof BibelFeatures | 'lesen', string> = {
     lesen: 'Einen Vers gedrückt halten wählt ihn aus; weitere Verse dann einfach antippen. Unten erscheint, was Sie damit tun können: kopieren, teilen, zum Ablauf, in eine Playlist. Auf den Kapiteltitel tippen öffnet alle Bücher und Kapitel, seitlich wischen blättert.',
     fortschritt:
-        'Am Ende jedes Kapitels „Als gelesen markieren“ tippen. Einen Leseplan wählen Sie im Bibel-Reiter unter „Lesepläne“; er hakt jeden Tag von selbst ab.',
+        'Am Ende jedes Kapitels „Als gelesen markieren“ tippen. Einen Leseplan wählen Sie auf der Bibelseite unter „Lesepläne“; er hakt jeden Tag von selbst ab.',
     lesezeichen:
         'Auf die Versnummer tippen setzt das Lesezeichen, noch einmal tippen nimmt es weg. Oder im Kapitel oben rechts ⚙ → „Lesezeichen“.',
     notizen:
-        'Einen Vers gedrückt halten, dann unten eine der vier Farben oder „Notiz schreiben“. Alle stehen im Bibel-Reiter unter „Notizen & Markierungen“.',
+        'Einen Vers gedrückt halten, dann unten eine der vier Farben oder „Notiz schreiben“. Alle stehen auf der Bibelseite unter „Notizen & Markierungen“.',
     versDerWoche:
-        'Jede Woche ein anderer Vers, oben im Bibel-Reiter. Antippen öffnet ihn im Zusammenhang.',
+        'Jede Woche ein anderer Vers, oben auf der Bibelseite. Antippen öffnet ihn im Zusammenhang.',
     lieder: 'Unter jedem Kapitel, aus Ihrem Gesangbuch. Antippen öffnet das Lied.',
     vorlesen:
         'Im Kapitel oben rechts ⚙ → „Vorlesen“. Es liest ab dem Vers oben auf dem Bildschirm; anhalten und beenden unten.',
