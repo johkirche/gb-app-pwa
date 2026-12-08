@@ -10,6 +10,9 @@ const SONGS_ROUTE = 'Songs';
 
 /** The query keys the filters live under. `autor` and `weise` are also what the song view links to. */
 const FILTER_KEYS = ['kategorie', 'autor', 'weise'] as const;
+// Filters the list no longer has. A bookmark or a history entry may still carry
+// one; it is dropped at the first change instead of riding along unseen.
+const RETIRED_KEYS = ['nr'] as const;
 
 /** Marks the history entry the first filter pushed, so taking the last one off can pop it again. */
 const FILTER_ENTRY = 'gbFilterEntry';
@@ -187,7 +190,9 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
 
         const rest = Object.fromEntries(
             Object.entries(route.query).filter(
-                ([k]) => !(FILTER_KEYS as readonly string[]).includes(k),
+                ([k]) =>
+                    !(FILTER_KEYS as readonly string[]).includes(k) &&
+                    !(RETIRED_KEYS as readonly string[]).includes(k),
             ),
         );
         const target = { path: route.path, query: { ...rest, ...filtersToQuery(filters.value) } };
@@ -195,7 +200,13 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
         const onFilterEntry = !!entry[FILTER_ENTRY];
 
         if (!isFiltered(current)) {
-            await router.push({ ...target, state: { [FILTER_ENTRY]: true } });
+            // A list reached from a song keeps its way back in the entries it
+            // pushes: taking the last filter off and adding one is still the
+            // same visit.
+            await router.push({
+                ...target,
+                state: { [FILTER_ENTRY]: true, ...(entry[FROM_SONG] ? { [FROM_SONG]: true } : {}) },
+            });
         } else if (!isFiltered(filters.value) && onFilterEntry) {
             // The entry below is the unfiltered list this one was pushed from.
             const landed = waitForNavigation(router);

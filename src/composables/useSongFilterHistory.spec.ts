@@ -202,4 +202,30 @@ describe('Aus dem Lied in die Liste', () => {
         await back(router);
         expect(cameFromSong.value).toBe(false);
     });
+
+    it('behält den Pfeil, wenn der letzte Filter weg und ein neuer dazukommt', async () => {
+        const { router, filters, cameFromSong } = await setup();
+        songsListPath.value = '/tabs/lieder';
+        await router.push('/songs/1');
+        await router.push(songFilterLink([], { autor: 'Martin Luther' }));
+        await settle();
+
+        filters.value.selectedAuthors = [];
+        await settle();
+        expect(cameFromSong.value).toBe(true);
+
+        filters.value.selectedCategories.push('Advent');
+        await settle();
+        expect(router.currentRoute.value.fullPath).toBe('/tabs/lieder?kategorie=Advent');
+        expect(cameFromSong.value).toBe(true);
+    });
+});
+
+describe('Filter, die es nicht mehr gibt', () => {
+    it('lässt einen alten Nummernbereich beim nächsten Filter fallen', async () => {
+        const { router, filters } = await setup('/tabs/lieder?nr=10-80');
+        filters.value.selectedCategories.push('Advent');
+        await settle();
+        expect(router.currentRoute.value.fullPath).toBe('/tabs/lieder?kategorie=Advent');
+    });
 });
