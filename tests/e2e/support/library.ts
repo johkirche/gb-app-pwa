@@ -221,6 +221,7 @@ const TAB_PATHS: Record<string, string> = {
     Lieder: '/tabs/lieder',
     Playlisten: '/tabs/playlisten',
     Ablauf: '/tabs/ablauf',
+    Lesen: '/tabs/lesen',
     Einstellungen: '/tabs/einstellungen',
 };
 

@@ -20,10 +20,12 @@ import DemoEndPage from '../views/DemoEndPage.vue';
 import DemoPage from '../views/DemoPage.vue';
 import DownloadPage from '../views/DownloadPage.vue';
 import FavoritesPage from '../views/FavoritesPage.vue';
+import GebetPage from '../views/GebetPage.vue';
 import ImpressumPage from '../views/ImpressumPage.vue';
 import InstallPWAPage from '../views/InstallPWAPage.vue';
 import InstallPage from '../views/InstallPage.vue';
 import LandingPage from '../views/LandingPage.vue';
+import LesenPage from '../views/LesenPage.vue';
 import NotFoundPage from '../views/NotFoundPage.vue';
 import OnboardingPage from '../views/OnboardingPage.vue';
 import PasswordResetPage from '../views/PasswordResetPage.vue';
@@ -125,8 +127,25 @@ const routes: Array<RouteRecordRaw> = [
                 path: 'gottesdienst',
                 redirect: '/tabs/ablauf',
             },
-            // The Bibel tab. Like Ablauf, the route stands whether or
-            // not the tab is offered, so a link into it always resolves.
+            // Lesen: a phone's one place for what is read rather than sung —
+            // the Gebet and the Bible, which a wide screen lists in its
+            // sidebar instead.
+            {
+                path: 'lesen',
+                name: 'Lesen',
+                component: LesenPage,
+                meta: { access: 'library' },
+            },
+            // The Gebet — the Vaterunser and the first Psalm, prayed as one.
+            // For every reader: it ships with the app.
+            {
+                path: 'gebet',
+                name: 'Gebet',
+                component: GebetPage,
+                meta: { access: 'library' },
+            },
+            // The Bibel. Always there; until the reader has picked a
+            // translation it offers the onboarding's choice instead.
             {
                 path: 'bibel',
                 name: 'Bibel',
