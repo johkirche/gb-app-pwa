@@ -1,30 +1,9 @@
 <template>
     <SettingsList>
-        <!-- Off by default: a hymnal first. The Bible is a tab for whoever
-             wants it to hand, not a fixture for everyone. -->
-        <div class="flex items-center justify-between gap-4 px-2 py-3">
-            <div class="flex min-w-0 items-center gap-4">
-                <BookOpen class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div class="min-w-0">
-                    <Label for="settings-bibel" class="text-[0.9375rem] font-normal">
-                        Bibel-Reiter
-                    </Label>
-                    <p class="text-sm text-muted-foreground">
-                        Die Bibel als eigener Reiter, zum Lesen und Blättern
-                    </p>
-                </div>
-            </div>
-            <Switch
-                id="settings-bibel"
-                :model-value="preferencesStore.showBibel"
-                @update:model-value="preferencesStore.setShowBibel($event)"
-            />
-        </div>
-
         <!-- Off by default: the references were assigned by a language model
              and checked by script, not chosen by an editor — the description
              says so, so nobody takes them for the book's own. Independent of
-             the tab: the passages under a song need no Bible to read in. -->
+             the Bible: the passages under a song need no Bible to read in. -->
         <div class="flex items-center justify-between gap-4 px-2 py-3">
             <div class="flex min-w-0 items-center gap-4">
                 <BookMarked class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -126,26 +105,30 @@
             <p class="label-micro px-2 pb-1 pt-4 text-flourish">Offline</p>
             <BibelOfflineStatus />
         </template>
+        <!-- Not set up yet: the same choice the onboarding and the Bibel page
+             offer, and picking one sets it up. There is no switch to turn the
+             Bible off; a reader who never opens it is not bothered by it. -->
+        <div v-else class="px-2 py-3">
+            <div class="mb-3 flex items-center gap-4">
+                <Languages class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <p class="text-[0.9375rem]">Übersetzung</p>
+            </div>
+            <TourBibelChoice :offer-none="false" />
+        </div>
     </SettingsList>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import {
-    BookMarked,
-    BookOpen,
-    ChevronRight,
-    Languages,
-    SlidersHorizontal,
-    Type,
-} from 'lucide-vue-next';
+import { BookMarked, ChevronRight, Languages, SlidersHorizontal, Type } from 'lucide-vue-next';
 import type { AcceptableValue } from 'reka-ui';
 import { useRoute, useRouter } from 'vue-router';
 
 import { usePreferencesStore } from '@/stores/preferences';
 
 import BibelOfflineStatus from '@/components/bibel/BibelOfflineStatus.vue';
+import TourBibelChoice from '@/components/onboarding/TourBibelChoice.vue';
 import SettingsList from '@/components/settings/SettingsList.vue';
 import { bibelFeatureSummary } from '@/components/settings/bibelFeatures';
 import { Label } from '@/components/ui/label';

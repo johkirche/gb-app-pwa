@@ -70,7 +70,7 @@ export function tourSlides(win: Window = window): readonly TourSlide[] {
         {
             kind: 'bibel',
             title: 'Bibel lesen',
-            text: 'Auf Wunsch bekommt die Bibel einen eigenen Reiter. Das können Sie später in den Einstellungen ändern.',
+            text: 'Zum Gesangbuch gehört eine Bibel. Wählen Sie die Übersetzung jetzt oder später, wenn Sie die Bibel zum ersten Mal öffnen.',
         },
     ];
 }
