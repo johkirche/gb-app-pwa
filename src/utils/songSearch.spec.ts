@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Song } from '@/db';
+import { setBuchKategorien } from '@/utils/buchKategorien';
+import { searchTerms } from '@/utils/search';
 import {
     songMatchesTerms,
     songSearchRank,
@@ -118,5 +120,28 @@ describe('Wie nah ein Lied an der Eingabe liegt', () => {
 
     it('bleibt bei null, wo die Eingabe nicht vorkommt', () => {
         expect(songSearchRank(LIED, ['halleluja'], 'text')).toBe(0);
+    });
+});
+
+describe('Die Gruppen des Buchs als Suchfeld', () => {
+    afterEach(() => setBuchKategorien(null));
+
+    it('findet eine Gruppe, die erst nach dem Lied aufs Gerät kam', () => {
+        // Ein Update ohne Zuordnung: gesucht wird, bevor der Sync sie bringt,
+        // und das Lied-Objekt bleibt dasselbe.
+        const lied = song({
+            id: '9',
+            kategorien: [{ index: '30', name: 'Reformation / Erneuerung' }],
+        });
+        const terms = searchTerms('reformationsfest');
+        expect(songMatchesTerms(lied, terms)).toBe(false);
+        expect(songMatchesTerms(lied, terms, 'text')).toBe(false);
+
+        setBuchKategorien([
+            { id: '1', name: 'Reformationsfest', sortierung: 1, kategorien: ['30'] },
+        ]);
+
+        expect(songMatchesTerms(lied, terms)).toBe(true);
+        expect(songMatchesTerms(lied, terms, 'text')).toBe(true);
     });
 });

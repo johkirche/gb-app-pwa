@@ -68,10 +68,10 @@
                             {{ verseLabels[row.song.id] }}
                         </span>
                         <span
-                            v-else-if="formatCategories(row.song.kategorien)"
+                            v-else-if="formatCategories(row.song)"
                             class="label-micro mt-0.5 block text-muted-foreground"
                         >
-                            {{ formatCategories(row.song.kategorien) }}
+                            {{ formatCategories(row.song) }}
                         </span>
                     </span>
                     <DragHandle v-if="reorderMode" />
@@ -140,11 +140,12 @@ import { VueDraggable } from 'vue-draggable-plus';
 import { RouterLink } from 'vue-router';
 
 import { usePassageSnippets } from '@/composables/usePassageSnippets';
+import { useSongCategories } from '@/composables/useSongCategories';
 
 import { Button } from '@/components/ui/button';
 import { RowActionsTrigger } from '@/components/ui/responsive-panel';
 
-import type { BibelPassage, Category, Song } from '@/db';
+import type { BibelPassage, Song } from '@/db';
 import { type PanelAnchor, anchorFromEvent } from '@/lib/anchor';
 import { passageKey, passageLabel, passagePath } from '@/utils/bibelPassage';
 
@@ -168,6 +169,9 @@ const props = defineProps<{
     /** The song whose menu is open, so its `⋯` stays lit while it is. */
     activeSongId?: string | null;
 }>();
+
+// The book's categories or the recorded ones, as the reader set it
+const { formatCategories } = useSongCategories();
 
 const emit = defineEmits<{
     songClick: [song: Song];
@@ -260,13 +264,6 @@ function handleReorder(reordered: ServiceRow[]) {
         'reorder',
         reordered.map((row) => row.key),
     );
-}
-
-function formatCategories(categories: Category[]): string {
-    return categories
-        .map((c) => c.name?.trim())
-        .filter((name): name is string => !!name)
-        .join(', ');
 }
 </script>
 

@@ -203,6 +203,15 @@ export type ServiceTabMode = 'auto' | 'always';
  */
 export type SongPagingMode = 'lists' | 'always' | 'never';
 
+/**
+ * How the Liederliste names a song's categories, and what it filters by.
+ * 'buch'  — only the groups of the printed book's table of contents; a song
+ *           with none of them has no category here, as in the book, and is
+ *           found by search instead. The default (utils/buchKategorien)
+ * 'genau' — every category as it is recorded
+ */
+export type KategorienModus = 'buch' | 'genau';
+
 export interface PreferencesData {
     id: string;
     /**
@@ -230,6 +239,8 @@ export interface PreferencesData {
     serviceTab?: ServiceTabMode;
     /** Optional so records stored before song paging existed stay valid. */
     songPaging?: SongPagingMode;
+    /** Optional so records stored before the book's categories existed stay valid. */
+    kategorien?: KategorienModus;
     /**
      * Hold a screen wake lock while a song is open and in use, so the page does
      * not dim mid-verse — a quarter of an hour without a touch drops it until

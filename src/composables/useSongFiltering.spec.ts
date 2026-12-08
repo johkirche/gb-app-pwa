@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 
 import { describe, expect, it } from 'vitest';
 
@@ -113,5 +113,49 @@ describe('Weisen-Filter', () => {
 
         setMelodien(['3']);
         expect(filteredSongs.value.map((s) => s.id)).toEqual(['1', '2']);
+    });
+});
+
+describe('Kategorien-Filter', () => {
+    const KATEGORISIERT = [
+        song({ id: 'a', kategorien: [{ index: '1', name: 'Jahreswechsel' }] }),
+        song({ id: 'b', kategorien: [{ index: '2', name: 'Advent' }] }),
+        song({ id: 'c', kategorien: [{ index: '3', name: 'Trost' }] }),
+    ];
+
+    it('ordnet nach der übergebenen Reihenfolge, Gleiches nach dem Namen', () => {
+        const order: Record<string, number> = { Advent: 1, Jahreswechsel: 2 };
+        const { availableCategories } = useSongFiltering(ref(KATEGORISIERT), {
+            categoryOrder: (name) => order[name] ?? 99,
+        });
+
+        expect(availableCategories.value.map((option) => option.value)).toEqual([
+            'Advent',
+            'Jahreswechsel',
+            'Trost',
+        ]);
+    });
+
+    it('lässt eine Kategorie fallen, die nicht mehr angeboten wird — erst wenn es so weit ist', async () => {
+        const ready = ref(false);
+        const songs = ref<Song[]>([]);
+        const { filters } = useSongFiltering(songs, { pruneCategoriesWhen: () => ready.value });
+        filters.value.selectedCategories = ['Heiligabend / Weihnachten', 'Advent'];
+
+        // Weder ohne Lieder noch vor den Einstellungen: da sähe jeder Filter veraltet aus
+        await nextTick();
+        expect(filters.value.selectedCategories).toHaveLength(2);
+        songs.value = KATEGORISIERT;
+        await nextTick();
+        expect(filters.value.selectedCategories).toHaveLength(2);
+
+        ready.value = true;
+        await nextTick();
+        expect(filters.value.selectedCategories).toEqual(['Advent']);
+
+        // Und ebenso, wenn ein Link einen alten Namen hereinbringt
+        filters.value.selectedCategories.push('Heiligabend / Weihnachten');
+        await nextTick();
+        expect(filters.value.selectedCategories).toEqual(['Advent']);
     });
 });

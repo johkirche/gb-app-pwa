@@ -6,6 +6,7 @@ import {
     type BibelDisplaySettings,
     type BibelFeatures,
     type BibelTranslationId,
+    type KategorienModus,
     type PreferencesData,
     type ServiceTabMode,
     type SongPagingMode,
@@ -139,6 +140,12 @@ export const usePreferencesStore = defineStore('preferences', () => {
     // From the Liederliste it is a habit some readers want and others find a
     // bar in the way of the verses — so it is theirs to switch on.
     const songPaging = ref<SongPagingMode>('lists');
+    // The book's categories by default: the printed book is what the
+    // congregation knows, and its table of contents is how they look for a
+    // song. The finer ones are there for whoever wants them, behind a setting
+    // rather than in the filter, where a choice of two kinds of category would
+    // only be noise to everyone else.
+    const kategorien = ref<KategorienModus>('buch');
     // On by default: the phone on the hymnal stand dimming in verse three is
     // what this is for, and the lock is only ever held while a song is open, on
     // screen and being used — a quarter of an hour untouched and it stands down
@@ -174,6 +181,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
         ...chosenBibelFeatures.value,
     }));
     const isLoading = ref(false);
+    // Whether what was stored has been read at least once. Until then every
+    // setting is its default, and whoever acts on one — the Liederliste pruning
+    // its category filter to the names on offer — would act on the wrong one.
+    const isLoaded = ref(false);
 
     // Actions
     async function loadPreferences() {
@@ -187,6 +198,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
                 xmlSettings.value = { ...DEFAULT_XML_SETTINGS, ...(prefs.xmlSettings || {}) };
                 serviceTab.value = prefs.serviceTab ?? 'auto';
                 songPaging.value = prefs.songPaging ?? 'lists';
+                kategorien.value = prefs.kategorien === 'genau' ? 'genau' : 'buch';
                 keepScreenAwake.value = prefs.keepScreenAwake ?? true;
                 midiOutputEnabled.value = prefs.midiOutputEnabled ?? false;
                 midiOutputId.value = prefs.midiOutputId ?? '';
@@ -204,6 +216,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         } finally {
             snapshot();
             isLoading.value = false;
+            isLoaded.value = true;
         }
     }
 
@@ -237,6 +250,12 @@ export const usePreferencesStore = defineStore('preferences', () => {
             read: () => songPaging.value,
             apply: (v) => {
                 if (v === 'lists' || v === 'always' || v === 'never') songPaging.value = v;
+            },
+        },
+        'pref.kategorien': {
+            read: () => kategorien.value,
+            apply: (v) => {
+                if (v === 'buch' || v === 'genau') kategorien.value = v;
             },
         },
         'pref.keepScreenAwake': {
@@ -317,6 +336,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
             xmlSettings: { ...xmlSettings.value },
             serviceTab: serviceTab.value,
             songPaging: songPaging.value,
+            kategorien: kategorien.value,
             keepScreenAwake: keepScreenAwake.value,
             midiOutputEnabled: midiOutputEnabled.value,
             midiOutputId: midiOutputId.value,
@@ -370,6 +390,16 @@ export const usePreferencesStore = defineStore('preferences', () => {
             await persist();
         } catch (err) {
             console.error('Error saving the song paging setting:', err);
+            throw err;
+        }
+    }
+
+    async function setKategorien(mode: KategorienModus) {
+        try {
+            kategorien.value = mode;
+            await persist();
+        } catch (err) {
+            console.error('Error saving the category setting:', err);
             throw err;
         }
     }
@@ -519,6 +549,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         xmlSettings,
         serviceTab,
         songPaging,
+        kategorien,
         keepScreenAwake,
         midiOutputEnabled,
         midiOutputId,
@@ -531,6 +562,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         bibelTranslation,
         bibelFeatures,
         isLoading,
+        isLoaded,
 
         // Actions
         loadPreferences,
@@ -538,6 +570,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         setXmlSetting,
         setServiceTab,
         setSongPaging,
+        setKategorien,
         setKeepScreenAwake,
         setMidiOutputEnabled,
         setMidiOutputId,

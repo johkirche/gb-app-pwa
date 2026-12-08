@@ -72,6 +72,9 @@ vi.mock('@/api/songs.api', () => ({
     fetchSongsWithFiles: vi.fn(),
 }));
 vi.mock('@/services/bibelstellenSync', () => ({ syncBibelstellen: vi.fn(async () => undefined) }));
+vi.mock('@/services/buchKategorienSync', () => ({
+    syncBuchKategorien: vi.fn(async () => undefined),
+}));
 vi.mock('@/services/notationBundleSync', () => ({
     NOTATION_BUNDLE_MIN_FILES: 200,
     syncNotationBundle,

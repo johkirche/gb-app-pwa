@@ -1,7 +1,7 @@
 import { type Ref, ref, watch } from 'vue';
 
-import type { LocationQuery, LocationQueryRaw, Router } from 'vue-router';
-import { useRoute, useRouter } from 'vue-router';
+import type { LocationQuery, LocationQueryRaw, RouteLocationRaw, Router } from 'vue-router';
+import { parseQuery, useRoute, useRouter } from 'vue-router';
 
 import type { FilterState } from '@/composables/useSongFiltering';
 
@@ -9,14 +9,20 @@ import type { FilterState } from '@/composables/useSongFiltering';
 const SONGS_ROUTE = 'Songs';
 
 /** The query keys the filters live under. `autor` and `weise` are also what the song view links to. */
-const FILTER_KEYS = ['kategorie', 'autor', 'weise', 'nr'] as const;
+const FILTER_KEYS = ['kategorie', 'autor', 'weise'] as const;
+// Filters the list no longer has. A bookmark or a history entry may still carry
+// one; it is dropped at the first change instead of riding along unseen.
+const RETIRED_KEYS = ['nr'] as const;
 
 /** Marks the history entry the first filter pushed, so taking the last one off can pop it again. */
 const FILTER_ENTRY = 'gbFilterEntry';
 
+/** Marks a list entry a song's author or Weise link opened — the list shows a back arrow on it. */
+const FROM_SONG = 'gbFromSong';
+
 type FilterFields = Pick<
     FilterState,
-    'selectedCategories' | 'selectedAuthors' | 'selectedMelodien' | 'indexRange'
+    'selectedCategories' | 'selectedAuthors' | 'selectedMelodien'
 >;
 
 /**
@@ -34,12 +40,10 @@ function list(value: LocationQuery[string] | undefined): string[] {
 }
 
 export function filtersFromQuery(query: LocationQuery): FilterFields {
-    const nr = list(query.nr)[0]?.match(/^(\d+)-(\d+)$/);
     return {
         selectedCategories: list(query.kategorie),
         selectedAuthors: list(query.autor),
         selectedMelodien: list(query.weise),
-        indexRange: nr ? { min: Number(nr[1]), max: Number(nr[2]) } : null,
     };
 }
 
@@ -48,7 +52,6 @@ export function filtersToQuery(f: FilterFields): LocationQueryRaw {
     if (f.selectedCategories.length) query.kategorie = [...f.selectedCategories];
     if (f.selectedAuthors.length) query.autor = [...f.selectedAuthors];
     if (f.selectedMelodien.length) query.weise = [...f.selectedMelodien];
-    if (f.indexRange) query.nr = `${f.indexRange.min}-${f.indexRange.max}`;
     return query;
 }
 
@@ -70,6 +73,41 @@ function waitForNavigation(router: Router): Promise<void> {
             resolve();
         }
     });
+}
+
+/**
+ * Where a song's author or Weise leads: the list, filtered to that one author or
+ * Weise — and still to the categories the reader was browsing, if the song came
+ * out of them. Someone who opened „Kommet, ihr Hirten" from Advent and
+ * Heiligabend and taps its melody's author wants that author's Christmas songs,
+ * not the man's whole work; taking the author off again leaves them where they
+ * were.
+ *
+ * Only the categories travel, and only when the song is among them. Author and
+ * Weise are what the link itself sets, so whatever was picked there before is
+ * replaced. And a song reached from somewhere else — a playlist, the search —
+ * has nothing to do with categories that were left on the list days ago: kept,
+ * they could hide the very song the reader just came from.
+ *
+ * `songCategories` are the song's categories as the list names them
+ * (useSongCategories): the book's groups or the recorded ones, whichever the
+ * filter was set in.
+ */
+export function songFilterLink(
+    songCategories: string[],
+    filter: { autor: string } | { weise: string },
+) {
+    const listed = filtersFromQuery(parseQuery(songsListPath.value.split('?')[1] ?? ''));
+    const own = new Set(songCategories);
+    const kategorie = listed.selectedCategories.some((name) => own.has(name))
+        ? listed.selectedCategories
+        : [];
+
+    return {
+        path: '/tabs/lieder',
+        query: { ...(kategorie.length ? { kategorie } : {}), ...filter },
+        state: { [FROM_SONG]: true },
+    } satisfies RouteLocationRaw;
 }
 
 /**
@@ -96,6 +134,11 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
     // is a fresh intent (a tap on an author in the song view), not a step back.
     let arrivedFromElsewhere = true;
 
+    // Whether this entry was opened from a song. Read off the history entry,
+    // not remembered: Back to it, or a reload, has to answer the same way, and
+    // the filter's own replaces carry the mark along (see step).
+    const cameFromSong = ref(false);
+
     watch(
         () => route.fullPath,
         () => {
@@ -103,6 +146,7 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
                 arrivedFromElsewhere = true;
                 return;
             }
+            cameFromSong.value = !!router.options.history.state?.[FROM_SONG];
             songsListPath.value = route.fullPath;
             const fresh = arrivedFromElsewhere;
             arrivedFromElsewhere = false;
@@ -134,6 +178,7 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
             } while (dirty);
         } finally {
             syncing = false;
+            cameFromSong.value = !!router.options.history.state?.[FROM_SONG];
         }
     }
 
@@ -145,24 +190,40 @@ export function useSongFilterHistory(filters: Ref<FilterState>) {
 
         const rest = Object.fromEntries(
             Object.entries(route.query).filter(
-                ([k]) => !(FILTER_KEYS as readonly string[]).includes(k),
+                ([k]) =>
+                    !(FILTER_KEYS as readonly string[]).includes(k) &&
+                    !(RETIRED_KEYS as readonly string[]).includes(k),
             ),
         );
         const target = { path: route.path, query: { ...rest, ...filtersToQuery(filters.value) } };
-        const onFilterEntry = !!router.options.history.state?.[FILTER_ENTRY];
+        const entry = router.options.history.state ?? {};
+        const onFilterEntry = !!entry[FILTER_ENTRY];
 
         if (!isFiltered(current)) {
-            await router.push({ ...target, state: { [FILTER_ENTRY]: true } });
+            // A list reached from a song keeps its way back in the entries it
+            // pushes: taking the last filter off and adding one is still the
+            // same visit.
+            await router.push({
+                ...target,
+                state: { [FILTER_ENTRY]: true, ...(entry[FROM_SONG] ? { [FROM_SONG]: true } : {}) },
+            });
         } else if (!isFiltered(filters.value) && onFilterEntry) {
             // The entry below is the unfiltered list this one was pushed from.
             const landed = waitForNavigation(router);
             router.back();
             await landed;
         } else {
+            // Both marks stay with the entry they were set on. The browser's
+            // history would keep them anyway; not every history does.
             await router.replace({
                 ...target,
-                state: onFilterEntry ? { [FILTER_ENTRY]: true } : {},
+                state: {
+                    ...(onFilterEntry ? { [FILTER_ENTRY]: true } : {}),
+                    ...(entry[FROM_SONG] ? { [FROM_SONG]: true } : {}),
+                },
             });
         }
     }
+
+    return { cameFromSong };
 }
