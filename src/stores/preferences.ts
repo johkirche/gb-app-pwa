@@ -181,6 +181,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
         ...chosenBibelFeatures.value,
     }));
     const isLoading = ref(false);
+    // Whether what was stored has been read at least once. Until then every
+    // setting is its default, and whoever acts on one — the Liederliste pruning
+    // its category filter to the names on offer — would act on the wrong one.
+    const isLoaded = ref(false);
 
     // Actions
     async function loadPreferences() {
@@ -212,6 +216,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         } finally {
             snapshot();
             isLoading.value = false;
+            isLoaded.value = true;
         }
     }
 
@@ -557,6 +562,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         bibelTranslation,
         bibelFeatures,
         isLoading,
+        isLoaded,
 
         // Actions
         loadPreferences,

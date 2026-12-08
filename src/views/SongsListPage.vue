@@ -427,7 +427,7 @@ const serviceStore = useServiceStore();
 const navigationContext = useNavigationContextStore();
 const preferencesStore = usePreferencesStore();
 // The book's categories or the recorded ones, as Einstellungen › Darstellung says
-const { categoryNames, formatCategories } = useSongCategories();
+const { categoryNames, categoryOrder, formatCategories } = useSongCategories();
 const { songs, isLoading, error, lastSyncTime, hasSongs, isSyncing, syncProgress } =
     storeToRefs(songsStore);
 const { isLoggedIn } = useSessionAccess();
@@ -515,20 +515,12 @@ const {
     toggleMelodie,
     clearAllFilters,
     clearFiltersKeepSearch,
-} = useSongFiltering(songs, categoryNames);
-
-// Switching between the book's categories and the recorded ones renames them,
-// and a filter on a name the list no longer offers would quietly empty it. What
-// still exists under the new naming stays — Advent is Advent in both.
-watch(
-    () => preferencesStore.kategorien,
-    () => {
-        const offered = new Set(availableCategories.value.map((option) => option.value));
-        filters.value.selectedCategories = filters.value.selectedCategories.filter((name) =>
-            offered.has(name),
-        );
-    },
-);
+} = useSongFiltering(songs, {
+    categoriesOf: categoryNames,
+    categoryOrder,
+    // The names on offer depend on the setting, so only once it is read
+    pruneCategoriesWhen: () => preferencesStore.isLoaded,
+});
 
 // Warum ein Lied in der Trefferliste steht, wenn nicht wegen seines Titels.
 //

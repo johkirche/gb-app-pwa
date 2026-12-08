@@ -36,6 +36,15 @@ export const BUCH_KATEGORIEN_META_KEY = 'kategorien.buch';
 
 /** Kategorie-id → ihre Gruppe im Buch. Null, solange keine Zuordnung auf dem Gerät ist. */
 const byCategory = shallowRef<Map<string, BuchKategorie> | null>(null);
+/** Name einer Gruppe → die Gruppe, für die Reihenfolge des Inhaltsverzeichnisses. */
+const byName = shallowRef<Map<string, BuchKategorie> | null>(null);
+/**
+ * Zählt jede übernommene Zuordnung. Wer sich etwas merkt, das aus ihr folgt —
+ * die Suche ihre gefalteten Felder —, merkt sich den Stand dazu und weiß so,
+ * wann das Gemerkte veraltet ist. Reaktiv, damit ein computed, das den Stand
+ * liest, mit einer neuen Zuordnung neu rechnet.
+ */
+const generation = shallowRef(0);
 
 /** Ob die Form eine ist, die die App lesen kann — die Daten kommen von außen. */
 export function isBuchKategorienData(value: unknown): value is BuchKategorie[] {
@@ -56,8 +65,10 @@ export function isBuchKategorienData(value: unknown): value is BuchKategorie[] {
 
 /** Die Zuordnung übernehmen, wie sie gespeichert ist (oder fallen lassen). */
 export function setBuchKategorien(groups: BuchKategorie[] | null): void {
+    generation.value++;
     if (!groups?.length) {
         byCategory.value = null;
+        byName.value = null;
         return;
     }
     const map = new Map<string, BuchKategorie>();
@@ -65,6 +76,26 @@ export function setBuchKategorien(groups: BuchKategorie[] | null): void {
         for (const id of group.kategorien) map.set(id, group);
     }
     byCategory.value = map;
+    byName.value = new Map(groups.map((group) => [group.name, group]));
+}
+
+/** Der Stand der Zuordnung (siehe `generation`). */
+export function buchKategorienGeneration(): number {
+    return generation.value;
+}
+
+/** Die Gruppe im Buch, unter der eine Kategorie steht, falls sie eine hat. */
+export function buchKategorieOf(category: Category): BuchKategorie | undefined {
+    return byCategory.value?.get(category.index);
+}
+
+/**
+ * Wo eine Gruppe im Inhaltsverzeichnis steht — Advent vor Heiligabend vor
+ * Jahreswechsel, wie im Buch, nicht nach dem Alphabet. Undefined für einen
+ * Namen, der keine Gruppe ist.
+ */
+export function buchKategorieSortierung(name: string): number | undefined {
+    return byName.value?.get(name)?.sortierung;
 }
 
 /** Ob die Buchkategorien auf dem Gerät sind — ohne sie gibt es nur die genauen. */

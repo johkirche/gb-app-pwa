@@ -1,4 +1,4 @@
-import { type Ref, computed, ref } from 'vue';
+import { type Ref, computed, ref, watch } from 'vue';
 
 import type { Song } from '@/db';
 import { authorFilterName } from '@/utils/authorFormat';
@@ -57,16 +57,35 @@ function recordedCategories(song: Song): string[] {
     return song.kategorien.map((category) => category.name);
 }
 
+export interface SongFilteringOptions {
+    /**
+     * A song's categories as the list shows them — the book's groups or the
+     * recorded ones (useSongCategories). The category filter offers and matches
+     * those names, so what the reader picks is what the rows say.
+     */
+    categoriesOf?: (song: Song) => string[];
+    /**
+     * Where a category stands in the filter; lower first, equal ones by name.
+     * The book's groups come in the order of its table of contents.
+     */
+    categoryOrder?: (name: string) => number;
+    /**
+     * Drop selected categories the filter no longer offers, once this says the
+     * offer is final (see below). Left out, nothing is dropped.
+     */
+    pruneCategoriesWhen?: () => boolean;
+}
+
 /**
  * Composable for song filtering logic.
- *
- * `categoriesOf` names a song's categories as the list shows them — the
- * book's groups or the recorded ones (useSongCategories). The category filter
- * offers and matches those names, so what the reader picks is what the rows say.
  */
 export function useSongFiltering(
     songs: Ref<Song[]>,
-    categoriesOf: (song: Song) => string[] = recordedCategories,
+    {
+        categoriesOf = recordedCategories,
+        categoryOrder = () => 0,
+        pruneCategoriesWhen,
+    }: SongFilteringOptions = {},
 ) {
     // Filter state
     const filters = ref<FilterState>(createDefaultFilters());
@@ -109,13 +128,40 @@ export function useSongFiltering(
         }
 
         return Array.from(categoryCount.entries())
-            .sort(([a], [b]) => a.localeCompare(b, 'de'))
+            .sort(([a], [b]) => categoryOrder(a) - categoryOrder(b) || a.localeCompare(b, 'de'))
             .map(([name, count]) => ({
                 label: name,
                 value: name,
                 count,
             }));
     });
+
+    // A category filter on a name the list does not offer matches nothing and
+    // quietly empties it. That happens when the names change under it — the
+    // setting switched, the book's grouping arriving with a sync — and when a
+    // link carries a name from before. What still exists under the current
+    // naming stays: Advent is Advent in both.
+    //
+    // Only once `pruneCategoriesWhen` says the offer can be trusted: before the
+    // songs and the settings are in, it is empty or made under the default
+    // setting, and every filter would look stale.
+    if (pruneCategoriesWhen) {
+        watch(
+            () =>
+                songs.value.length > 0 && pruneCategoriesWhen()
+                    ? [availableCategories.value, [...filters.value.selectedCategories]]
+                    : null,
+            (ready) => {
+                if (!ready) return;
+                const offered = new Set(availableCategories.value.map((option) => option.value));
+                const kept = filters.value.selectedCategories.filter((name) => offered.has(name));
+                if (kept.length < filters.value.selectedCategories.length) {
+                    filters.value.selectedCategories = kept;
+                }
+            },
+            { immediate: true },
+        );
+    }
 
     // Available authors from songs (for filter options). Texter und Komponisten
     // stehen in einer Liste, weil viele beides sind — Luther schrieb Text und
