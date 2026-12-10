@@ -11,44 +11,34 @@
         <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <!-- Each a card in the Lied der Woche's manner: what it is, small
                  in the accent; something of it, large in the hymnal face; a
-                 tracked line of detail under that. @container: the icon goes on
-                 top once Größe leaves too little room beside it. -->
-            <ul class="page-col @container flex flex-col gap-3 pb-24 pt-4">
-                <li v-for="karte in karten" :key="karte.to">
+                 tracked line of detail under that. No icon: the type is the
+                 picture, as it is on the Lied der Woche.
+                 The same height, so they read as a set: each row as tall as the
+                 tallest card, and none less than a floor — in rem, so it grows
+                 with Größe, and never fixed, so neither cuts off its text. -->
+            <ul class="page-col grid auto-rows-[minmax(9rem,1fr)] grid-cols-1 gap-3 pb-24 pt-4">
+                <li v-for="karte in karten" :key="karte.to" class="flex">
                     <RouterLink
                         :to="karte.to"
-                        class="block w-full rounded-lg border bg-card text-card-foreground shadow-sm transition hover:border-primary/40 active:scale-[0.99]"
+                        class="flex w-full flex-col rounded-lg border bg-card p-5 text-card-foreground shadow-sm transition hover:border-primary/40 active:scale-[0.99]"
                     >
-                        <span
-                            class="flex items-center gap-5 p-5 @max-[17rem]:flex-col @max-[17rem]:items-start @max-[17rem]:gap-3"
-                        >
-                            <component
-                                :is="karte.icon"
-                                class="size-9 shrink-0 text-flourish"
-                                aria-hidden="true"
-                            />
-                            <!-- At 200% a single word can outgrow the card; it
-                                 hyphenates (lang="de"), with break-word where an
-                                 engine has no German dictionary. -->
-                            <span class="block min-w-0 flex-1 @max-[17rem]:self-stretch">
-                                <span class="label-micro block text-flourish">
-                                    {{ karte.label }}
-                                </span>
-                                <span
-                                    class="mt-1.5 block hyphens-auto font-hymnal text-2xl font-normal leading-tight [overflow-wrap:break-word]"
-                                >
-                                    {{ karte.title }}
-                                </span>
-                                <span
-                                    class="mt-1.5 block text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground"
-                                >
-                                    {{ karte.meta }}
-                                </span>
+                        <span class="label-micro block text-flourish">{{ karte.label }}</span>
+                        <!-- The words sit at the foot, where the eye ends on the
+                             card; the label keeps the head. At 200% a single
+                             word can outgrow the card: it hyphenates (lang="de"),
+                             with break-word where an engine has no German
+                             dictionary. -->
+                        <span class="mt-auto block min-w-0 pt-4">
+                            <span
+                                class="block hyphens-auto font-hymnal text-2xl font-normal leading-tight [overflow-wrap:break-word]"
+                            >
+                                {{ karte.title }}
                             </span>
-                            <ChevronRight
-                                class="size-5 shrink-0 text-muted-foreground @max-[17rem]:hidden"
-                                aria-hidden="true"
-                            />
+                            <span
+                                class="mt-1.5 block text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground"
+                            >
+                                {{ karte.meta }}
+                            </span>
                         </span>
                     </RouterLink>
                 </li>
@@ -60,7 +50,6 @@
 <script setup lang="ts">
 import { computed, onActivated, ref } from 'vue';
 
-import { BookOpen, ChevronRight, HandHeart } from 'lucide-vue-next';
 import { storeToRefs } from 'pinia';
 
 import { usePreferencesStore } from '@/stores/preferences';
@@ -94,27 +83,29 @@ async function refreshLastRead() {
 refreshLastRead();
 onActivated(refreshLastRead);
 
+const bibelMeta = computed(() => {
+    if (!showBibel.value) return 'Luther 1912 oder Menge 1939';
+    const translation = BIBEL_TRANSLATIONS[bibelTranslation.value];
+    return lastRead.value
+        ? `${translation.short} · zuletzt ${chapterLabel(lastRead.value)}`
+        : translation.label;
+});
+
 const karten = computed(() => [
     {
         to: '/tabs/gebet',
         label: 'Gebet',
-        icon: HandHeart,
         title: anfang,
         meta: GEBET.map((teil) => teil.title).join(' · '),
     },
     {
         to: '/tabs/bibel',
         label: 'Bibel',
-        icon: BookOpen,
-        // Until a translation is picked, the Bible asks for one when opened.
-        title: showBibel.value
-            ? BIBEL_TRANSLATIONS[bibelTranslation.value].label
-            : 'Übersetzung wählen',
-        meta: !showBibel.value
-            ? 'Luther 1912 oder Menge 1939'
-            : lastRead.value
-              ? `Zuletzt ${chapterLabel(lastRead.value)}`
-              : 'Altes und Neues Testament',
+        // The same whatever the state, as the Gebet's is: the card shows the
+        // Bible, not a step still to take. That a translation is still to be
+        // picked is said quietly underneath — the page asks for it anyway.
+        title: 'Die Heilige Schrift',
+        meta: bibelMeta.value,
     },
 ]);
 </script>
