@@ -19,22 +19,14 @@
                     >
                         <!-- The picture floats, as the portraits do in the
                              Bible's choice, so at Größe 200 % the words take
-                             the whole width beneath it. -->
+                             the whole width beneath it. The Bible shows its
+                             translators; the Gebet, Dürer's praying hands. -->
                         <span class="flow-root flex-1 p-5 pb-4">
                             <span class="float-right mb-2 ml-4 flex" aria-hidden="true">
-                                <!-- The Gebet's picture is its first letter, set
-                                     as an initial in the portraits' ink on their
-                                     cream ground. -->
-                                <span
-                                    v-if="karte.initial"
-                                    class="flex size-[4.5rem] items-center justify-center rounded-full bg-[#ede5d8] font-display text-[3.25rem] font-medium italic leading-none text-[#253664] shadow-[inset_0_0_0_0.25rem_#ede5d8,inset_0_0_0_0.3125rem_rgb(37_54_100/0.3)]"
-                                >
-                                    <span class="-mt-1">{{ karte.initial }}</span>
-                                </span>
                                 <img
-                                    v-for="(portrait, i) in karte.portraits"
-                                    :key="portrait"
-                                    :src="portrait"
+                                    v-for="(bild, i) in karte.bilder"
+                                    :key="bild"
+                                    :src="bild"
                                     alt=""
                                     class="size-[4.5rem] rounded-full bg-[#ede5d8]"
                                     :class="i > 0 && '-ml-6 ring-[0.1875rem] ring-card'"
@@ -79,6 +71,10 @@ import { storeToRefs } from 'pinia';
 
 import lutherPortrait from '@/assets/bibel/portrait-luther.svg';
 import mengePortrait from '@/assets/bibel/portrait-menge.svg';
+// Dürer's Betende Hände (1508, public domain): turned upright, and the blue
+// paper, ink and white chalk of the drawing taken into the app's navy, so it
+// sits beside the portraits. Kept as a PNG — the precache takes no WebP.
+import betendeHaende from '@/assets/gebet/betende-haende.png';
 
 import { usePreferencesStore } from '@/stores/preferences';
 
@@ -132,8 +128,7 @@ type Karte = {
     title: string;
     meta: string;
     action: string;
-    initial?: string;
-    portraits?: string[];
+    bilder: string[];
 };
 
 const karten = computed<Karte[]>(() => [
@@ -143,7 +138,7 @@ const karten = computed<Karte[]>(() => [
         title: anfang,
         meta: GEBET.map((teil) => teil.title).join(' · '),
         action: 'Gebet öffnen',
-        initial: anfang.charAt(0),
+        bilder: [betendeHaende],
     },
     {
         to: '/tabs/bibel',
@@ -154,7 +149,7 @@ const karten = computed<Karte[]>(() => [
         title: 'Die Heilige Schrift',
         meta: bibelMeta.value,
         action: 'Bibel öffnen',
-        portraits: bibelPortraits.value,
+        bilder: bibelPortraits.value,
     },
 ]);
 </script>
