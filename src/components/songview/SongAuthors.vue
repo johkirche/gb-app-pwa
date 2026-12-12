@@ -11,7 +11,8 @@
             />
             <span :class="line.isCopyright ? 'text-sm text-muted-foreground' : 'text-foreground'">
                 <!-- Named authors are the way into the list: tapping one shows
-                     every song of theirs. Everything else on the line (label,
+                     their songs — within the categories the reader came from,
+                     if any (songFilterLink). Everything else on the line (label,
                      copyright, Ursprungsautor) stays plain text.
 
                      A link, not a button, because a button element is an atomic
@@ -25,7 +26,7 @@
                 <template v-for="(segment, segIdx) in line.segments" :key="segIdx">
                     <RouterLink
                         v-if="segment.filterName"
-                        :to="{ path: '/tabs/lieder', query: { autor: segment.filterName } }"
+                        :to="songFilterLink(categoryNames(song), { autor: segment.filterName })"
                         class="break-words underline decoration-dotted underline-offset-[3px] transition-colors hover:text-primary active:text-primary"
                         :aria-label="`Lieder von ${segment.filterName} anzeigen`"
                     >
@@ -62,7 +63,7 @@
                          unter dem Unterstrich und riss den Link in eine zweite
                          Zeile, sobald die Zeile die Spalte ausfüllte. -->
                         <RouterLink
-                            :to="{ path: '/tabs/lieder', query: { weise: line.weise.id } }"
+                            :to="songFilterLink(categoryNames(song), { weise: line.weise.id })"
                             class="whitespace-nowrap underline decoration-dotted underline-offset-[3px] transition-colors hover:text-primary active:text-primary"
                             :aria-label="`Lieder auf derselben Weise anzeigen (${line.weise.label})`"
                         >
@@ -81,12 +82,17 @@ import { type Component, computed } from 'vue';
 import { BookOpen, FileText, Music2 } from 'lucide-vue-next';
 import { RouterLink } from 'vue-router';
 
+import { useSongCategories } from '@/composables/useSongCategories';
+import { songFilterLink } from '@/composables/useSongFilterHistory';
+
 import type { Song } from '@/db';
 import { type FooterLineKind, authorFilterName, buildFooterLines } from '@/utils/authorFormat';
 
 const props = defineProps<{
     song: Song;
 }>();
+
+const { categoryNames } = useSongCategories();
 
 const lineIcons: Partial<Record<FooterLineKind, Component>> = {
     text: FileText,

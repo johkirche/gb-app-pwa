@@ -17,6 +17,16 @@ const FALLBACK_EMOJI = '🎵';
 // they can be written here exactly as they read in the data.
 const CATEGORY_EMOJI: Record<string, string> = {
     Kinder: '👶',
+    // The groups of the printed book's table of contents (utils/buchKategorien),
+    // where their name is not already one of the recorded categories'.
+    Heiligabend: '🎄',
+    Reformationsfest: '🔄',
+    'Kirchentag und Geburtstag Joseph Weißenbergs': '⛪',
+    'Verurteilung und Heimgang Joseph Weißenbergs': '⚖️',
+    'Konfirmation und Aufnahme in die Kirche': '🤝',
+    'Segnung einer Partnerschaft': '💒',
+    'Sakrament des Sterbens und Abschiedsfeier': '🕊️',
+    'Andere Sprachen': '🌍',
     Jugend: '🧑‍🤝‍🧑',
     'Heiligabend / Weihnachten': '🎄',
     'Sakrament des Sterbens / Abschiedsfeier': '🕊️',

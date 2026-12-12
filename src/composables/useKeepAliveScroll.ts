@@ -30,4 +30,11 @@ export function useKeepAliveScroll(scrollEl: Ref<HTMLElement | null>) {
             });
         }
     });
+
+    return {
+        /** Drop the saved position: the page comes back at its top. */
+        forget() {
+            saved = 0;
+        },
+    };
 }

@@ -51,10 +51,10 @@
                                 <span>{{ song.titel }}</span>
                             </span>
                             <span
-                                v-if="formatCategories(song.kategorien)"
+                                v-if="formatCategories(song)"
                                 class="mt-0.5 block text-sm text-muted-foreground"
                             >
-                                {{ formatCategories(song.kategorien) }}
+                                {{ formatCategories(song) }}
                             </span>
                         </button>
                         <Button
@@ -87,16 +87,18 @@ import { useFavoritesStore } from '@/stores/favorites';
 import { useNavigationContextStore } from '@/stores/navigationContext';
 import { useSongsStore } from '@/stores/songs';
 
+import { useSongCategories } from '@/composables/useSongCategories';
+
 import AppPageHeader from '@/components/shell/AppPageHeader.vue';
 import BackButton from '@/components/shell/BackButton.vue';
 import { Button } from '@/components/ui/button';
-
-import type { Category } from '@/db';
 
 const router = useRouter();
 const songsStore = useSongsStore();
 const favoritesStore = useFavoritesStore();
 const navigationContext = useNavigationContextStore();
+// The book's categories or the recorded ones, as the reader set it
+const { formatCategories } = useSongCategories();
 
 // Favorited songs, in the order they were added (newest first)
 const favoritedSongs = computed(() => {
@@ -117,12 +119,5 @@ function navigateToSong(id: string) {
 
 function removeFavorite(id: string) {
     favoritesStore.removeFavorite(id);
-}
-
-function formatCategories(categories: Category[]): string {
-    return categories
-        .map((c) => c.name?.trim())
-        .filter((name): name is string => !!name)
-        .join(', ');
 }
 </script>

@@ -83,25 +83,6 @@
                     </Button>
                 </Transition>
 
-                <!-- Sort button with current mode indicator (hidden when search is expanded) -->
-                <Transition name="action-fade">
-                    <button
-                        v-if="!isSearchExpanded"
-                        type="button"
-                        class="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted"
-                        aria-label="Sortierung ändern"
-                        @click="onOpenSort"
-                    >
-                        <ArrowUpDown class="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-                        <span
-                            class="absolute bottom-1 right-0.5 flex h-[0.9375rem] w-[0.9375rem] items-center justify-center rounded-full bg-primary text-primary-foreground"
-                            aria-hidden="true"
-                        >
-                            <component :is="currentSortIcon" class="h-[0.5625rem] w-[0.5625rem]" />
-                        </span>
-                    </button>
-                </Transition>
-
                 <!-- Suchoptionen. Die Suche geht von sich aus durch Titel und
                      Liedtext; hier wird sie eingeengt, wenn jemand das will.
                      Hinter einer Schaltfläche statt als Schalter in der Leiste,
@@ -140,75 +121,84 @@
             </div>
         </div>
 
-        <!-- Active filters chips -->
+        <!-- Active filters, in two groups. What the reader is browsing — the
+             search and the categories — comes first; who wrote it and which
+             Weise it is sung to come after a rule. The second group is what a
+             tap on an author or a Weise in a song sets, on top of the
+             categories the reader came from (songFilterLink), and it reads as
+             the narrower of the two: take it off and the list is the one they
+             left. -->
         <Transition name="chips-slide">
-            <div v-if="showFilterChips" class="page-col flex flex-wrap gap-1.5 pb-2">
-                <button
-                    v-if="searchQuery"
-                    type="button"
-                    :class="[chipBase, 'border-primary/40 bg-primary/10 text-primary']"
-                    @click="$emit('clearSearch')"
-                >
-                    <Search class="h-3 w-3" aria-hidden="true" />
-                    <span>"{{ truncate(searchQuery, 15) }}"</span>
-                    <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
+            <div
+                v-if="showFilterChips"
+                class="page-col flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-2"
+            >
+                <div v-if="hasBrowsingChips" class="flex flex-wrap gap-1.5">
+                    <button
+                        v-if="searchQuery"
+                        type="button"
+                        :class="[chipBase, 'border-primary/40 bg-primary/10 text-primary']"
+                        @click="$emit('clearSearch')"
+                    >
+                        <Search class="h-3 w-3" aria-hidden="true" />
+                        <span>"{{ truncate(searchQuery, 15) }}"</span>
+                        <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
+                    </button>
 
-                <button
-                    v-for="category in selectedCategories"
-                    :key="category"
-                    type="button"
-                    :class="[chipBase, 'border-transparent bg-secondary text-secondary-foreground']"
-                    @click="$emit('toggleCategory', category)"
-                >
-                    <Tag class="h-3 w-3" aria-hidden="true" />
-                    <span>{{ truncate(category, 12) }}</span>
-                    <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
+                    <button
+                        v-for="category in selectedCategories"
+                        :key="category"
+                        type="button"
+                        :class="[
+                            chipBase,
+                            'border-transparent bg-secondary text-secondary-foreground',
+                        ]"
+                        @click="$emit('toggleCategory', category)"
+                    >
+                        <Tag class="h-3 w-3" aria-hidden="true" />
+                        <span>{{ truncate(category, 12) }}</span>
+                        <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
+                    </button>
+                </div>
 
-                <button
-                    v-for="author in selectedAuthors"
-                    :key="author"
-                    type="button"
-                    :class="[chipBase, 'border-transparent bg-accent text-accent-foreground']"
-                    @click="$emit('toggleAuthor', author)"
+                <div
+                    v-if="hasSourceChips"
+                    class="flex flex-wrap gap-1.5"
+                    :class="hasBrowsingChips ? 'border-l border-border pl-2.5' : undefined"
                 >
-                    <User class="h-3 w-3" aria-hidden="true" />
-                    <span>{{ truncate(author, 18) }}</span>
-                    <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
+                    <button
+                        v-for="author in selectedAuthors"
+                        :key="author"
+                        type="button"
+                        :class="[chipBase, 'border-transparent bg-accent text-accent-foreground']"
+                        @click="$emit('toggleAuthor', author)"
+                    >
+                        <User class="h-3 w-3" aria-hidden="true" />
+                        <span>{{ truncate(author, 18) }}</span>
+                        <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
+                    </button>
 
-                <!-- Die Weise trägt hier ihre Choralbuchnummer statt des Titels:
-                     genau die Beschriftung, über die man aus dem Lied hierher
-                     gekommen ist. Ohne Nummer bleibt nur der Melodietitel. -->
-                <button
-                    v-for="weise in activeMelodien"
-                    :key="weise.id"
-                    type="button"
-                    :class="[chipBase, 'border-transparent bg-accent text-accent-foreground']"
-                    @click="$emit('toggleMelodie', weise.id)"
-                >
-                    <Music2 class="h-3 w-3" aria-hidden="true" />
-                    <span>
-                        {{
-                            weise.nummer == null
-                                ? truncate(weise.titel, 18)
-                                : `Choralbuch ${weise.nummer}`
-                        }}
-                    </span>
-                    <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
-
-                <button
-                    v-if="filterIndexRange"
-                    type="button"
-                    :class="[chipBase, 'border-flourish/40 text-flourish']"
-                    @click="$emit('setIndexRange', null)"
-                >
-                    <List class="h-3 w-3" aria-hidden="true" />
-                    <span>{{ filterIndexRange.min }}-{{ filterIndexRange.max }}</span>
-                    <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
+                    <!-- Die Weise trägt hier ihre Choralbuchnummer statt des Titels:
+                         genau die Beschriftung, über die man aus dem Lied hierher
+                         gekommen ist. Ohne Nummer bleibt nur der Melodietitel. -->
+                    <button
+                        v-for="weise in activeMelodien"
+                        :key="weise.id"
+                        type="button"
+                        :class="[chipBase, 'border-transparent bg-accent text-accent-foreground']"
+                        @click="$emit('toggleMelodie', weise.id)"
+                    >
+                        <Music2 class="h-3 w-3" aria-hidden="true" />
+                        <span>
+                            {{
+                                weise.nummer == null
+                                    ? truncate(weise.titel, 18)
+                                    : `Choralbuch ${weise.nummer}`
+                            }}
+                        </span>
+                        <CircleX class="h-3 w-3 opacity-70" aria-hidden="true" />
+                    </button>
+                </div>
             </div>
         </Transition>
 
@@ -226,14 +216,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import type { FunctionalComponent } from 'vue';
 
 import {
-    ALargeSmall,
     ArrowLeft,
-    ArrowUpDown,
     CircleX,
-    List,
     Music2,
     Search,
     Settings2,
@@ -244,7 +230,6 @@ import {
 } from 'lucide-vue-next';
 
 import type { Melodie } from '@/composables/useSongFiltering';
-import type { SortMode } from '@/composables/useSongSorting';
 
 import SearchScopeToggle from '@/components/songlist/SearchScopeToggle.vue';
 import { Button } from '@/components/ui/button';
@@ -261,10 +246,8 @@ const props = withDefaults(
         selectedCategories: string[];
         selectedAuthors: string[];
         activeMelodien: Melodie[];
-        filterIndexRange: { min: number; max: number } | null;
         activeFilterCount: number;
         hasActiveFilters: boolean;
-        sortMode: SortMode;
         resultCount: number;
         totalCount: number;
         showBack?: boolean;
@@ -280,36 +263,21 @@ const emit = defineEmits<{
     (e: 'setSearchScope', scope: SearchScope): void;
     (e: 'clearSearch'): void;
     (e: 'openFilters', anchor: PanelAnchor): void;
-    (e: 'openSort', anchor: PanelAnchor): void;
     (e: 'toggleCategory', category: string): void;
     (e: 'toggleAuthor', author: string): void;
     (e: 'toggleMelodie', melodieId: string): void;
-    (e: 'setIndexRange', range: { min: number; max: number } | null): void;
 }>();
 
-// From lg up the filter and sort panels are popovers, so they need the button
-// they hang off; below lg the anchor is simply ignored.
+// From lg up the filter panel is a popover, so it needs the button it hangs
+// off; below lg the anchor is simply ignored.
 function onOpenFilters(event: MouseEvent) {
     emit('openFilters', event.currentTarget as HTMLElement);
 }
 
-function onOpenSort(event: MouseEvent) {
-    emit('openSort', event.currentTarget as HTMLElement);
-}
-
-// Shared chip styling; the color classes keep the original filter-type distinction
-// (search = primary, category = secondary, author = accent, range = flourish).
+// Shared chip styling; the color classes keep the filter-type distinction
+// (search = primary, category = secondary, author and Weise = accent).
 const chipBase =
     'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors';
-
-// Sort mode icons mapping (lucide equivalents of the old ionicons)
-const sortModeIcons: Record<SortMode, FunctionalComponent> = {
-    index: List,
-    alphabetical: ALargeSmall,
-    category: Tag,
-};
-
-const currentSortIcon = computed(() => sortModeIcons[props.sortMode]);
 
 // Local search state
 const isSearchExpanded = ref(false);
@@ -327,16 +295,12 @@ watch(
     },
 );
 
-// Show filter chips when there are active filters or search
-const showFilterChips = computed(() => {
-    return (
-        props.searchQuery ||
-        props.selectedCategories.length > 0 ||
-        props.selectedAuthors.length > 0 ||
-        props.activeMelodien.length > 0 ||
-        props.filterIndexRange !== null
-    );
-});
+// The two chip groups: what the reader browses, and whose songs among them
+const hasBrowsingChips = computed(() => !!props.searchQuery || props.selectedCategories.length > 0);
+const hasSourceChips = computed(
+    () => props.selectedAuthors.length > 0 || props.activeMelodien.length > 0,
+);
+const showFilterChips = computed(() => hasBrowsingChips.value || hasSourceChips.value);
 
 // Show results count when filtering/searching
 const showResultsCount = computed(() => {

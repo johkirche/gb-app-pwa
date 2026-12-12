@@ -133,11 +133,29 @@
                             empty-label="Keine Autoren verfügbar"
                             @toggle="$emit('toggleAuthor', $event)"
                         >
-                            <template #glyph>
-                                <User
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
+                            <!-- Texter und Komponisten in einer Liste, weil
+                                 viele beides sind; das Zeichen sagt, was jemand
+                                 geschrieben hat — dieselben zwei wie unter dem
+                                 Lied. Zwei feste Plätze, Text links, Melodie
+                                 rechts, damit die Namen in einer Flucht stehen
+                                 und ein leerer Platz schon etwas sagt. -->
+                            <template #glyph="{ option }">
+                                <span
+                                    class="relative flex shrink-0 items-center gap-0.5 text-muted-foreground"
+                                    :title="authorRoleLabel(option.role)"
+                                >
+                                    <FileText
+                                        class="size-[0.875rem]"
+                                        :class="option.role === 'melodie' ? 'invisible' : undefined"
+                                        aria-hidden="true"
+                                    />
+                                    <Music2
+                                        class="size-[0.875rem]"
+                                        :class="option.role === 'text' ? 'invisible' : undefined"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="sr-only">{{ authorRoleLabel(option.role) }}</span>
+                                </span>
                             </template>
                         </FilterOptionList>
 
@@ -145,7 +163,7 @@
                              sodass die Suche hier auch auf die reine Nummer
                              anspringt. -->
                         <FilterOptionList
-                            v-else-if="view === 'melodien'"
+                            v-else
                             :options="availableMelodien"
                             :selected="selectedMelodien"
                             search-placeholder="Weise oder Choralbuchnummer suchen…"
@@ -160,30 +178,6 @@
                                 />
                             </template>
                         </FilterOptionList>
-
-                        <!-- One control, so it sits centred in the pane rather
-                             than clinging to the top of an empty box -->
-                        <div v-else class="flex flex-1 flex-col justify-center gap-5 px-4 pb-4">
-                            <p class="number-display text-center text-2xl">
-                                {{ currentMin }} – {{ currentMax }}
-                            </p>
-                            <div class="space-y-1.5">
-                                <Slider
-                                    :model-value="[currentMin, currentMax]"
-                                    :min="indexRange.min"
-                                    :max="indexRange.max"
-                                    :step="1"
-                                    aria-label="Liedernummer"
-                                    @update:model-value="onRangeUpdate"
-                                />
-                                <div
-                                    class="flex justify-between text-xs tabular-nums text-muted-foreground"
-                                >
-                                    <span>{{ indexRange.min }}</span>
-                                    <span>{{ indexRange.max }}</span>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </Transition>
             </div>
@@ -194,14 +188,13 @@
 <script setup lang="ts">
 import { type FunctionalComponent, computed, ref, watch } from 'vue';
 
-import { ChevronLeft, ChevronRight, Hash, Music2, RotateCcw, Tag, User } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, FileText, Music2, RotateCcw, Tag, User } from 'lucide-vue-next';
 
-import type { FilterOption } from '@/composables/useSongFiltering';
+import type { AuthorRole, FilterOption } from '@/composables/useSongFiltering';
 
 import FilterOptionList from '@/components/songlist/FilterOptionList.vue';
 import { Button } from '@/components/ui/button';
 import { PanelTitle, ResponsivePanel } from '@/components/ui/responsive-panel';
-import { Slider } from '@/components/ui/slider';
 
 import type { PanelAnchor } from '@/lib/anchor';
 import { categoryEmoji } from '@/utils/categoryEmoji';
@@ -217,8 +210,6 @@ const props = defineProps<{
     selectedAuthors: string[];
     availableMelodien: FilterOption[];
     selectedMelodien: string[];
-    filterIndexRange: { min: number; max: number } | null;
-    indexRange: { min: number; max: number };
     hasActiveFilters: boolean;
 }>();
 
@@ -227,7 +218,6 @@ const emit = defineEmits<{
     (e: 'toggleCategory', category: string): void;
     (e: 'toggleAuthor', author: string): void;
     (e: 'toggleMelodie', melodieId: string): void;
-    (e: 'setIndexRange', range: { min: number; max: number } | null): void;
     (e: 'clearAll'): void;
 }>();
 
@@ -235,7 +225,7 @@ function onOpenUpdate(open: boolean) {
     if (!open) emit('close');
 }
 
-type View = 'root' | 'categories' | 'authors' | 'melodien' | 'index';
+type View = 'root' | 'categories' | 'authors' | 'melodien';
 
 const view = ref<View>('root');
 const transition = ref<'pane-forward' | 'pane-back'>('pane-forward');
@@ -260,11 +250,10 @@ function goBack() {
     view.value = 'root';
 }
 
-// Current range values
-const currentMin = computed(() => props.filterIndexRange?.min ?? props.indexRange.min);
-const currentMax = computed(() => props.filterIndexRange?.max ?? props.indexRange.max);
-
-const isRangeActive = computed(() => props.filterIndexRange !== null);
+function authorRoleLabel(role: AuthorRole | undefined): string {
+    if (role === 'beide') return 'Text und Melodie';
+    return role === 'melodie' ? 'Melodie' : 'Text';
+}
 
 // Die Weisen-Auswahl steht als Melodie-id im Filter — in der Übersicht muss sie
 // lesbar sein, also zurück auf die Beschriftung aus der Optionsliste.
@@ -282,7 +271,6 @@ interface Section {
     summary: string;
     /** Whether the section carries a filter — tints the row and its icon. */
     count: number;
-    /** Only a countable set earns a number; a range says so in its summary. */
     badge?: number;
     clear: () => void;
 }
@@ -317,14 +305,6 @@ const sections = computed((): Section[] => [
         badge: props.selectedMelodien.length || undefined,
         clear: clearMelodien,
     },
-    {
-        key: 'index',
-        title: 'Liednummer',
-        icon: Hash,
-        summary: isRangeActive.value ? `${currentMin.value} – ${currentMax.value}` : 'Alle',
-        count: isRangeActive.value ? 1 : 0,
-        clear: () => emit('setIndexRange', null),
-    },
 ]);
 
 const activeSection = computed(() => sections.value.find((s) => s.key === view.value));
@@ -357,18 +337,6 @@ function clearAuthors() {
 function clearMelodien() {
     // Same reason as clearCategories: toggling mutates the parent's array
     [...props.selectedMelodien].forEach((melodieId) => emit('toggleMelodie', melodieId));
-}
-
-function onRangeUpdate(value: number[] | undefined) {
-    if (!value || value.length < 2) return;
-    const [lower, upper] = value;
-    // Only emit a range when it differs from the full range (a full-range
-    // selection is a no-op and must not count as an active filter)
-    if (lower !== props.indexRange.min || upper !== props.indexRange.max) {
-        emit('setIndexRange', { min: lower, max: upper });
-    } else {
-        emit('setIndexRange', null);
-    }
 }
 </script>
 

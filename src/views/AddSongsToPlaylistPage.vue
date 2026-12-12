@@ -90,11 +90,11 @@
                                     <SearchHighlight :text="song.titel" :terms="searchTerms" />
                                 </span>
                                 <span
-                                    v-if="song.kategorien.length > 0"
+                                    v-if="formatCategories(song, searchTerms)"
                                     class="mt-0.5 block text-sm text-muted-foreground"
                                 >
                                     <SearchHighlight
-                                        :text="formatCategories(song.kategorien)"
+                                        :text="formatCategories(song, searchTerms)"
                                         :terms="searchTerms"
                                     />
                                 </span>
@@ -151,6 +151,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { usePlaylistsStore } from '@/stores/playlists';
 import { useSongsStore } from '@/stores/songs';
 
+import { useSongCategories } from '@/composables/useSongCategories';
+
 import AppPageHeader from '@/components/shell/AppPageHeader.vue';
 import BackButton from '@/components/shell/BackButton.vue';
 import { Button } from '@/components/ui/button';
@@ -159,7 +161,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import SearchHighlight from '@/components/utils/SearchHighlight.vue';
 
-import type { Category, Song } from '@/db';
+import type { Song } from '@/db';
 import { searchTerms as toSearchTerms } from '@/utils/search';
 import { type VerseLine, songMatchesTerms, songVerseSnippet } from '@/utils/songSearch';
 
@@ -167,6 +169,8 @@ const route = useRoute();
 const router = useRouter();
 const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
+// The book's categories or the recorded ones, as the reader set it
+const { formatCategories } = useSongCategories();
 
 const { songs: allSongs, isLoading } = storeToRefs(songsStore);
 
@@ -259,10 +263,5 @@ async function addSelectedSongs() {
     } catch (error) {
         console.error('Failed to add songs:', error);
     }
-}
-
-// Format categories
-function formatCategories(categories: Category[]): string {
-    return categories.map((c) => c.name).join(', ');
 }
 </script>

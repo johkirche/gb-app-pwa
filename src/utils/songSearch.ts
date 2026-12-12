@@ -8,6 +8,7 @@
 // Antwort brauchen, aber nur eines davon den Filterzustand der Liste hat.
 import type { Song } from '@/db';
 import { authorFilterName } from '@/utils/authorFormat';
+import { buchKategorienGeneration, songBuchKategorien } from '@/utils/buchKategorien';
 import { countTerms, foldForSearch, longestRun, matchesTerms, snippetAround } from '@/utils/search';
 import { verseText } from '@/utils/verses';
 
@@ -41,6 +42,11 @@ export function songSearchFields(song: Song): string[] {
         song.titel,
         song.index ? String(song.index) : '',
         ...song.kategorien.map((cat) => cat.name),
+        // Die genauen Kategorien und die Gruppen des Buchs, gleich wie die Liste
+        // eingestellt ist: nach dem Buch hat ein Trostlied keine Kategorie mehr
+        // im Filter, „Trost" eingetippt findet es trotzdem, und
+        // „Reformationsfest" ist ein Wort, das jemand aus dem Buch kennt.
+        ...songBuchKategorien(song),
         ...[...song.textAutoren, ...song.melodieAutoren].map(authorFilterName),
     ].filter(Boolean);
 }
@@ -75,17 +81,30 @@ export function songVerseLines(song: Song): VerseLine[] {
 //
 // Der Strophentext wird erst gefaltet, wenn zum ersten Mal jemand in ihm sucht:
 // das ist der halbe Bestand an Text, und die meisten Sitzungen suchen nie darin.
-const foldedFields = new WeakMap<Song, string[]>();
+//
+// Die Felder tragen auch die Gruppen des Buchs, und die Zuordnung kann nach den
+// Liedern kommen — beim ersten Sync nach einem Update erst in dessen drittem
+// Schritt. Darum merken sich die Felder den Stand der Zuordnung, aus dem sie
+// gefaltet wurden, und werden mit einem neuen neu gefaltet.
+interface FoldedAt {
+    generation: number;
+    folded: string[];
+}
+const foldedFields = new WeakMap<Song, FoldedAt>();
 const foldedVerses = new WeakMap<Song, string[]>();
-const foldedWithVerses = new WeakMap<Song, string[]>();
+const foldedWithVerses = new WeakMap<Song, FoldedAt>();
 
 function songSearchHaystack(song: Song): string[] {
-    let folded = foldedFields.get(song);
-    if (!folded) {
-        folded = songSearchFields(song).map((field) => foldForSearch(field));
-        foldedFields.set(song, folded);
+    const generation = buchKategorienGeneration();
+    let entry = foldedFields.get(song);
+    if (entry?.generation !== generation) {
+        entry = {
+            generation,
+            folded: songSearchFields(song).map((field) => foldForSearch(field)),
+        };
+        foldedFields.set(song, entry);
     }
-    return folded;
+    return entry.folded;
 }
 
 // Die gefalteten Strophen, in der Reihenfolge von `songVerseLines` — beide
@@ -101,12 +120,13 @@ function songFoldedVerses(song: Song): string[] {
 }
 
 function songVerseHaystack(song: Song): string[] {
-    let folded = foldedWithVerses.get(song);
-    if (!folded) {
-        folded = [...songSearchHaystack(song), ...songFoldedVerses(song)];
-        foldedWithVerses.set(song, folded);
+    const generation = buchKategorienGeneration();
+    let entry = foldedWithVerses.get(song);
+    if (entry?.generation !== generation) {
+        entry = { generation, folded: [...songSearchHaystack(song), ...songFoldedVerses(song)] };
+        foldedWithVerses.set(song, entry);
     }
-    return folded;
+    return entry.folded;
 }
 
 /** Trifft die Eingabe dieses Lied? `terms` kommt aus `searchTerms`. */
