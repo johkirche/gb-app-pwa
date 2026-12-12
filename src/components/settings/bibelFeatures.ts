@@ -32,7 +32,7 @@ export const BIBEL_FEATURE_LIST: {
     {
         key: 'versDerWoche',
         label: 'Vers der Woche',
-        description: 'Ein Vers jede Woche, oben im Bibel-Reiter',
+        description: 'Ein Vers jede Woche, oben auf der Bibelseite',
         icon: Sparkles,
     },
     {

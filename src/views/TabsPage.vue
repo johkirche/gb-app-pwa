@@ -11,16 +11,16 @@
             </RouterLink>
 
             <RouterLink
-                v-for="tab in tabs"
+                v-for="tab in deskTabs"
                 :key="tab.to"
                 :to="tab.href ?? tab.to"
                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.9375rem] transition-colors"
                 :class="
-                    isActive(tab.to)
+                    isActive(tab)
                         ? 'bg-accent font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 "
-                :aria-current="isActive(tab.to) ? 'page' : undefined"
+                :aria-current="isActive(tab) ? 'page' : undefined"
             >
                 <component :is="tab.icon" class="h-5 w-5" aria-hidden="true" />
                 {{ tab.label }}
@@ -108,16 +108,16 @@
             aria-label="Hauptnavigation"
         >
             <RouterLink
-                v-for="tab in tabs"
+                v-for="tab in phoneTabs"
                 :key="tab.to"
                 :to="tab.href ?? tab.to"
                 class="group flex w-[4.5rem] flex-col items-center gap-1 py-1 text-[0.6875rem] font-medium transition-colors"
-                :class="isActive(tab.to) ? 'text-primary' : 'text-muted-foreground'"
-                :aria-current="isActive(tab.to) ? 'page' : undefined"
+                :class="isActive(tab) ? 'text-primary' : 'text-muted-foreground'"
+                :aria-current="isActive(tab) ? 'page' : undefined"
             >
                 <span
                     class="flex h-8 w-12 items-center justify-center rounded-full transition-colors"
-                    :class="isActive(tab.to) ? 'bg-accent' : 'group-hover:bg-muted'"
+                    :class="isActive(tab) ? 'bg-accent' : 'group-hover:bg-muted'"
                 >
                     <component
                         :is="tab.icon"
@@ -154,12 +154,12 @@
         >
             <div class="flex items-stretch">
                 <RouterLink
-                    v-for="tab in tabs"
+                    v-for="tab in phoneTabs"
                     :key="tab.to"
                     :to="tab.href ?? tab.to"
                     class="flex min-w-0 flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] font-medium transition-colors"
-                    :class="isActive(tab.to) ? 'text-primary' : 'text-muted-foreground'"
-                    :aria-current="isActive(tab.to) ? 'page' : undefined"
+                    :class="isActive(tab) ? 'text-primary' : 'text-muted-foreground'"
+                    :aria-current="isActive(tab) ? 'page' : undefined"
                 >
                     <component
                         :is="tab.icon"
@@ -181,6 +181,7 @@ import {
     ChevronsUpDown,
     ClipboardList,
     CloudDownload,
+    HandHeart,
     Heart,
     ListMusic,
     LogIn,
@@ -211,6 +212,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+import { LESEN_MATCH } from '@/utils/lesen';
+
 const route = useRoute();
 const router = useRouter();
 const { user, isLoggedIn, logout } = useAuth();
@@ -222,7 +225,7 @@ const bottomBar = ref<HTMLElement | null>(null);
 useBottomBarInset(bottomBar);
 
 const { hasSelection } = storeToRefs(useServiceStore());
-const { serviceTab, showBibel } = storeToRefs(usePreferencesStore());
+const { serviceTab } = storeToRefs(usePreferencesStore());
 const { isDemo } = storeToRefs(useSongsStore());
 
 /**
@@ -238,23 +241,72 @@ const showServiceTab = computed(
         route.path.startsWith('/tabs/ablauf'),
 );
 
-const moreTabs = computed((): { to: string; label: string; icon: Component }[] => [
-    { to: '/tabs/playlisten', label: 'Playlisten', icon: ListMusic },
-    ...(showServiceTab.value ? [{ to: '/tabs/ablauf', label: 'Ablauf', icon: ClipboardList }] : []),
-    // Switched on in the settings. Standing on it keeps it, as with Gottesdienst.
-    ...(showBibel.value || route.path.startsWith('/tabs/bibel')
-        ? [{ to: '/tabs/bibel', label: 'Bibel', icon: BookOpen }]
-        : []),
-    { to: '/tabs/einstellungen', label: 'Einstellungen', icon: Settings },
+// `to` is the tab's own path; `href` is where it leads, when that is more than
+// the path — the Lieder tab goes back to the list as it was left, filters
+// included, since those live in its URL. `match` is every path the tab stands
+// for, when that is more than its own: what lies behind it is the tab too.
+interface Tab {
+    to: string;
+    href?: string;
+    match?: string[];
+    label: string;
+    icon: Component;
+}
+
+const songsTab = computed(
+    (): Tab => ({
+        to: '/tabs/lieder',
+        href: songsListPath.value,
+        label: 'Lieder',
+        icon: Music,
+    }),
+);
+
+const playlistsTab: Tab = { to: '/tabs/playlisten', label: 'Playlisten', icon: ListMusic };
+const settingsTab: Tab = { to: '/tabs/einstellungen', label: 'Einstellungen', icon: Settings };
+const serviceTabs = computed((): Tab[] =>
+    showServiceTab.value ? [{ to: '/tabs/ablauf', label: 'Ablauf', icon: ClipboardList }] : [],
+);
+
+/**
+ * The bar at a phone's foot, and the rail down its side when it is turned:
+ * five places at most, and no room for a sixth. So what is read rather than
+ * sung — the Gebet, the Bible — shares one, „Lesen“, which lists them.
+ */
+const phoneTabs = computed((): Tab[] => [
+    songsTab.value,
+    // A demo is the songs and nothing else (see the songs store's isDemo).
+    ...(isDemo.value
+        ? []
+        : [
+              playlistsTab,
+              ...serviceTabs.value,
+              {
+                  to: '/tabs/lesen',
+                  match: LESEN_MATCH,
+                  label: 'Lesen',
+                  icon: BookOpen,
+              },
+              settingsTab,
+          ]),
 ]);
 
-// `to` is the tab's own path, for telling which one is active; `href` is where
-// it leads, when that is more than the path — the Lieder tab goes back to the
-// list as it was left, filters included, since those live in its URL.
-const tabs = computed((): { to: string; href?: string; label: string; icon: Component }[] => [
-    { to: '/tabs/lieder', href: songsListPath.value, label: 'Lieder', icon: Music },
-    // A demo is the songs and nothing else (see the songs store's isDemo).
-    ...(isDemo.value ? [] : moreTabs.value),
+/**
+ * The sidebar has the room a phone's bar has not, so what „Lesen“ lists on a
+ * phone stands in it as places of its own, and the list is a step it does
+ * without.
+ */
+const deskTabs = computed((): Tab[] => [
+    songsTab.value,
+    ...(isDemo.value
+        ? []
+        : [
+              playlistsTab,
+              ...serviceTabs.value,
+              { to: '/tabs/gebet', label: 'Gebet', icon: HandHeart },
+              { to: '/tabs/bibel', label: 'Bibel', icon: BookOpen },
+              settingsTab,
+          ]),
 ]);
 
 const quickLinks = [
@@ -262,8 +314,8 @@ const quickLinks = [
     { to: '/download', label: 'Synchronisieren', icon: CloudDownload },
 ];
 
-function isActive(to: string) {
-    return route.path.startsWith(to);
+function isActive(tab: Tab) {
+    return (tab.match ?? [tab.to]).some((path) => route.path.startsWith(path));
 }
 
 const { fullName, initials, avatarUrl } = useProfile();

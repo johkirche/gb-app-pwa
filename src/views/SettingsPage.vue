@@ -225,7 +225,9 @@ const playbackSummary = computed(() => {
 // The translation when the Bible is on, and how many of its features are.
 const bibelSummary = computed(() => {
     if (!preferencesStore.showBibel) {
-        return preferencesStore.showBibelstellen ? 'Bibelstellen unter Liedern' : 'Aus';
+        return preferencesStore.showBibelstellen
+            ? 'Bibelstellen unter Liedern'
+            : 'Keine Übersetzung gewählt';
     }
     const translation =
         preferencesStore.bibelTranslation === 'menge' ? 'Menge (1939)' : 'Luther (1912)';

@@ -165,7 +165,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
     const pitchControl = ref(false);
     // Off by default: the references are machine-assigned. See PreferencesData.
     const showBibelstellen = ref(false);
-    // Off by default: a hymnal first. Whoever wants the Bible to hand turns it on.
+    // Whether the reader has picked a translation, which is what sets the
+    // Bible up: in the onboarding, on the Bibel page or under Einstellungen.
+    // Until then the Bibel page offers that choice. The name is from when it
+    // was a switch for the tab, kept because it syncs as pref.showBibel.
     const showBibel = ref(false);
     // Null until the reader sizes the Bible on its own: until then it follows
     // the song page, so whoever enlarged the hymns finds the Bible enlarged.

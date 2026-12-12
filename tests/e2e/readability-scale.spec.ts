@@ -173,6 +173,37 @@ test.describe('the app at every size it offers', () => {
         }
     });
 
+    // „Lesen“, the phone's one place for what is read, and both pages it
+    // lists: the Gebet — the Vaterunser in lines, the psalm in numbered
+    // verses — and the Bible before it is set up, asking for a translation.
+    // Both ship with the app, so the dev skip is all they need.
+    test('keeps Lesen and what it lists inside the phone', async ({ page }) => {
+        const lesen = nav(page).getByRole('link', { name: 'Lesen' });
+        const main = page.locator('main');
+        const back = page.getByRole('button', { name: 'Zurück' });
+
+        await lesen.click();
+        await expect(lesen).toHaveAttribute('aria-current', 'page');
+        await expectNoOverflow(page, 'Lesen');
+
+        await main.getByRole('link', { name: /^Gebet/ }).click();
+        await expect(page.getByRole('heading', { name: 'Vaterunser' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Psalm 1' })).toBeVisible();
+        // Behind „Lesen“, and still under it.
+        await expect(lesen).toHaveAttribute('aria-current', 'page');
+        await settle(page);
+        await expectNoOverflow(page, 'Lesen/Gebet');
+
+        await back.click();
+        await main.getByRole('link', { name: /^Bibel/ }).click();
+        await expect(
+            page.getByRole('heading', { name: 'Welche Bibel möchten Sie lesen?' }),
+        ).toBeVisible();
+        await expect(lesen).toHaveAttribute('aria-current', 'page');
+        await settle(page);
+        await expectNoOverflow(page, 'Lesen/Bibel (Wahl)');
+    });
+
     // The search row and the options popover hanging off it — „Titel + Text"
     // is the longest label in the shell that looks unbreakable. Both are only
     // on screen while searching, so the tab walk above never reaches them.
@@ -230,13 +261,18 @@ test.describe('the app at every size it offers', () => {
         // Walked to, not gone to: a reload would forget the dev skip.
         await nav(page).getByRole('link', { name: 'Einstellungen' }).click();
         await page.locator('main section button').filter({ hasText: 'Bibel' }).click();
-        // The tab is off until a reader asks for it.
-        await page.getByRole('switch', { name: 'Bibel-Reiter' }).click();
+        // The Bible is set up by picking a translation.
+        await page.getByRole('radio', { name: /^Luther/ }).click();
         await page.locator('main').getByText('Funktionen', { exact: true }).click();
         await page.getByRole('button', { name: 'Demodaten einfüllen' }).click();
         await expect(page.getByText(/^Fertig\./)).toBeVisible({ timeout: 20_000 });
 
-        await nav(page).getByRole('link', { name: 'Bibel' }).click();
+        // A phone reaches it through „Lesen“, which it shares with the Gebet.
+        await nav(page).getByRole('link', { name: 'Lesen' }).click();
+        await page
+            .locator('main')
+            .getByRole('link', { name: /^Bibel/ })
+            .click();
         const more = page.locator('main').getByRole('link', { name: /^Alle \d+ anzeigen/ });
         await expect(more.first()).toBeVisible({ timeout: 20_000 });
         await expectNoOverflow(page, 'Bibel');

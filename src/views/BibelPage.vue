@@ -1,18 +1,36 @@
 <template>
     <div class="relative flex h-full flex-col bg-background">
+        <!-- A phone came here from „Lesen“ and goes back there; a wide
+             screen came from its sidebar and has no use for a way back. -->
         <AppPageHeader title="Bibel">
+            <template #leading>
+                <BackButton v-if="!isDesktop" default-href="/tabs/lesen" />
+            </template>
             <template #trailing>
-                <Button variant="ghost" size="icon" aria-label="Bibel durchsuchen" as-child>
+                <Button
+                    v-if="showBibel"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Bibel durchsuchen"
+                    as-child
+                >
                     <RouterLink to="/tabs/bibel/suche"><Search aria-hidden="true" /></RouterLink>
                 </Button>
             </template>
         </AppPageHeader>
+
+        <!-- Not set up yet: no translation picked, in the onboarding or since.
+             The page is there all the same, and offers the choice. -->
+        <main v-if="!showBibel" class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <BibelWahl />
+        </main>
 
         <!-- hyphens-auto: at 200% one name alone — „Thessalonicher" — is
              wider than a book row's column, beside its chapter count. The page
              hyphenates (lang="de"), with break-word for engines without a
              German dictionary. -->
         <main
+            v-else
             ref="scrollRef"
             class="min-h-0 flex-1 overflow-y-auto overscroll-contain hyphens-auto [overflow-wrap:break-word]"
         >
@@ -237,6 +255,7 @@ import { useLesezeichenStore } from '@/stores/lesezeichen';
 import { usePreferencesStore } from '@/stores/preferences';
 
 import { useKeepAliveScroll } from '@/composables/useKeepAliveScroll';
+import { useIsDesktop } from '@/composables/useMediaQuery';
 
 import BibelBookProgress from '@/components/bibel/BibelBookProgress.vue';
 import BibelHeuteLesen from '@/components/bibel/BibelHeuteLesen.vue';
@@ -245,7 +264,9 @@ import BibelStellenMore from '@/components/bibel/BibelStellenMore.vue';
 import BibelTestamentProgress from '@/components/bibel/BibelTestamentProgress.vue';
 import BibelVerseEntries from '@/components/bibel/BibelVerseEntries.vue';
 import BibelVerseOfTheWeek from '@/components/bibel/BibelVerseOfTheWeek.vue';
+import BibelWahl from '@/components/bibel/BibelWahl.vue';
 import AppPageHeader from '@/components/shell/AppPageHeader.vue';
+import BackButton from '@/components/shell/BackButton.vue';
 import { Button } from '@/components/ui/button';
 
 import {
@@ -264,7 +285,9 @@ const router = useRouter();
 const lesezeichenStore = useLesezeichenStore();
 const lesezeichenPreview = computed(() => lesezeichenStore.sorted.slice(0, STELLEN_PREVIEW));
 // Each section of the tab can be switched off under Einstellungen → Bibel.
-const { bibelFeatures, bibelTranslation } = storeToRefs(usePreferencesStore());
+const { bibelFeatures, bibelTranslation, showBibel } = storeToRefs(usePreferencesStore());
+
+const isDesktop = useIsDesktop();
 
 const fortschritt = useBibelFortschrittStore();
 

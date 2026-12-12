@@ -10,7 +10,7 @@
             @update:model-value="onChoice"
         >
             <RadioGroupItem
-                v-for="option in OPTIONS"
+                v-for="option in options"
                 :key="option.value"
                 :value="option.value"
                 class="w-full rounded-lg border border-border p-3 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:border-primary data-[state=checked]:bg-accent"
@@ -61,12 +61,23 @@ import { Button } from '@/components/ui/button';
 
 import { BIBEL_TRANSLATIONS } from '@/utils/bibel';
 
+// Off where the choice is how the Bible gets set up — on the Bibel page and
+// under Einstellungen → Bibel — and declining it would only leave things as
+// they are. The onboarding asks with the third way out.
+const props = withDefaults(defineProps<{ offerNone?: boolean }>(), { offerNone: true });
+
 const preferencesStore = usePreferencesStore();
 
 const comparing = ref(false);
 
 const OPTIONS = [
-    { value: 'none', label: 'Ohne Bibel', note: 'Nur das Gesangbuch.', portrait: null },
+    // Not „no Bible“: the Bible is always there to open, and asks again then.
+    {
+        value: 'none',
+        label: 'Später wählen',
+        note: 'Die Bibel fragt beim ersten Öffnen danach.',
+        portrait: null,
+    },
     {
         value: 'luther1912',
         label: 'Luther (1912)',
@@ -80,6 +91,10 @@ const OPTIONS = [
         portrait: mengePortrait,
     },
 ] as const;
+
+const options = computed(() =>
+    props.offerNone ? OPTIONS : OPTIONS.filter((option) => option.value !== 'none'),
+);
 
 const choice = computed(() =>
     preferencesStore.showBibel ? preferencesStore.bibelTranslation : 'none',

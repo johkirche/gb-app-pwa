@@ -49,7 +49,7 @@ export const SHOWCASE = [
         key: 'bibel',
         tab: 'Bibel',
         title: 'Bibel lesen',
-        text: 'Menge-Bibel oder Luther 1912, mit Markierungen, Notizen und Leseplänen. Auf Wunsch, als eigener Reiter.',
+        text: 'Menge-Bibel oder Luther 1912, mit Markierungen, Notizen und Leseplänen. Neben dem Gebet, unter „Lesen“.',
     },
 ] as const;
 
